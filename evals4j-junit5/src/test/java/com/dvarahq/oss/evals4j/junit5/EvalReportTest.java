@@ -7,6 +7,8 @@ import com.dvarahq.oss.evals4j.result.EvaluatorResult;
 import com.dvarahq.oss.evals4j.result.Score;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -125,6 +127,40 @@ class EvalReportTest {
                 .containsOnly(
                         entry("conciseness", new EvalReport.KeySummary(0.75, 2)),
                         entry("correctness", new EvalReport.KeySummary(0.25, 1)));
+    }
+
+    @Test
+    void jsonReportRecordsTheSchemaVersionItWasWrittenWith(@TempDir Path directory) throws IOException {
+        Path destination = directory.resolve("evals.json");
+
+        new EvalReport().writeJson(destination);
+
+        assertThat(Files.readString(destination))
+                .contains("\"schema\" : " + EvalReport.SCHEMA_VERSION);
+    }
+
+    @Test
+    void readsABaselineWithoutASchemaFieldAsVersionOne(@TempDir Path directory) throws IOException {
+        Path source = directory.resolve("evals.json");
+        Files.writeString(source, """
+                {"keys":{"correctness":{"mean":0.5,"count":2}}}
+                """);
+
+        assertThat(EvalReport.readJson(source))
+                .containsOnly(entry("correctness", new EvalReport.KeySummary(0.5, 2)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2", "0", "1.5", "\"1\"", "null"})
+    void ignoresABaselineWithAnUnrecognisedSchema(String schema, @TempDir Path directory)
+            throws IOException {
+        // A newer shape read as this one could yield plausible but wrong means; no baseline is safer.
+        Path source = directory.resolve("evals.json");
+        Files.writeString(source, """
+                {"schema":%s,"keys":{"correctness":{"mean":0.5,"count":2}}}
+                """.formatted(schema));
+
+        assertThat(EvalReport.readJson(source)).isEmpty();
     }
 
     @Test
