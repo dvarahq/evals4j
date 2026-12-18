@@ -71,6 +71,20 @@ differently depending on which API you call. evals4j has one implementation and 
 | judge configured with a model-id string | a `JudgeModel` from an adapter | There is no `init_chat_model` in Java; the framework supplies the model. |
 | scorer returns a tuple, dict, or bare value | `ScorerOutput.Single` / `ScorerOutput.Keyed` | Same four shapes, made explicit instead of inspected at runtime. |
 
+### Additions beyond upstream
+
+These have no OpenEvals counterpart. They add capability and change nothing a ported evaluator does,
+but their behaviour is evals4j's own and no upstream fixture pins it.
+
+**`FaithfulnessEvaluator`** (`rag` package, feedback key `faithfulness`). A claim-level score for RAG
+answers, in the manner of Ragas and DeepEval: the judge splits the answer into claims, then checks
+them all against the numbered context passages in a second call, and the score is the share
+supported. Its two prompts, `FAITHFULNESS_CLAIMS_PROMPT` and `FAITHFULNESS_VERDICTS_PROMPT`, are
+evals4j's own text. They live in `rag/` beside the evaluator rather than in `prompt/`, are not
+exposed through `Prompts`, and are not in the checksum manifest: `Prompts` stays exactly the 33
+upstream prompts, so `PromptParityTest` still means what it says.
+`RAG_GROUNDEDNESS_PROMPT` is unchanged and remains the closest upstream equivalent.
+
 ### Prompt templating
 
 Upstream prompts are Python `str.format` templates. `PromptTemplate` fills `{name}` placeholders

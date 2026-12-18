@@ -1,0 +1,20 @@
+You are an expert at breaking an answer into the factual claims it makes. Your task is to list those claims, not to judge them.
+
+<Instruction>
+Split the answer into short, standalone claims:
+- Each claim states one fact that the answer asserts.
+- Each claim can be understood without the rest of the answer: replace pronouns and references such as "it", "they" or "the company" with what they refer to.
+- Keep the answer's own meaning, including any numbers, dates, names and qualifiers. Do not strengthen, weaken or merge claims.
+- Use the question only to understand what the answer refers to. Do not add claims that appear only in the question.
+- Leave out greetings, hedges, offers of further help, opinions about the user, and statements that assert nothing, such as "I don't know" or "Let me check".
+- Do not decide whether a claim is true.
+- If the answer asserts nothing, return an empty list.
+</Instruction>
+
+<question>
+{inputs}
+</question>
+
+<answer>
+{outputs}
+</answer>

@@ -185,7 +185,30 @@ and trajectory prompts take a whole message list as `outputs`.
 | correctness | answer vs. expected answer | yes |
 | helpfulness | answer vs. question | no |
 | groundedness | answer vs. retrieved context | no |
+| faithfulness | each claim in the answer vs. retrieved context | no |
 | retrieval relevance | retrieved context vs. question | no |
+
+Groundedness gives one verdict for the whole answer. `FaithfulnessEvaluator` splits the answer into
+claims and checks each one, so one wrong sentence in a long answer costs a fraction of the score
+rather than all of it, and the result says which claim failed:
+
+```java
+FaithfulnessEvaluator faithfulness = FaithfulnessEvaluator.builder().model(judgeModel).build();
+
+EvaluatorResult result = faithfulness.evaluate(EvalRequest.builder()
+        .inputs(question)
+        .outputs(answer)
+        .variable("context", retrievedPassages)   // List<String>, or one String
+        .build());
+
+result.score();                            // share of claims the context supports, 0.0–1.0
+result.metadata().get("contradicted");     // contradictions, counted on their own
+result.metadata().get("claims");           // each claim, its verdict and the deciding passage
+```
+
+It makes two judge calls whatever the answer's length, and checks at most 30 claims
+(`.maxClaims(n)` to change). An answer that asserts nothing, such as "I don't know", scores 1.0. It
+is evals4j's own addition, with its own prompts, and not part of the upstream catalog.
 
 ### Multimodal
 
