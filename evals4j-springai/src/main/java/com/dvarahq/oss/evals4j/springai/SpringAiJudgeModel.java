@@ -2,9 +2,13 @@ package com.dvarahq.oss.evals4j.springai;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.dvarahq.oss.evals4j.internal.Json;
+import com.dvarahq.oss.evals4j.EvalScope;
 import com.dvarahq.oss.evals4j.internal.JsonExtraction;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeResponse;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.spi.StructuredOutputMode;
+import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.ChatOptions;
@@ -14,6 +18,7 @@ import org.springframework.ai.model.tool.StructuredOutputChatOptions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Drives evals4j evaluators with a Spring AI {@link ChatModel}.
@@ -30,6 +35,10 @@ import java.util.Objects;
  * <p>Schema enforcement goes through Spring AI's own {@link StructuredOutputChatOptions}, so no
  * provider-specific dependency is needed. Providers that ignore or reject it fall back to putting the
  * schema in the prompt.
+ *
+ * <p>Token usage is read from the response metadata and reported through
+ * {@link #invokeStructuredWithUsage}. Under {@code AUTO}, a native attempt the provider rejects costs
+ * nothing that can be read, so only the call that produced the response is counted.
  */
 public final class SpringAiJudgeModel implements JudgeModel {
 
@@ -53,6 +62,27 @@ public final class SpringAiJudgeModel implements JudgeModel {
     @Override
     public JsonNode invokeStructured(
             List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
+        return invokeStructuredWithUsage(messages, jsonSchema).json();
+    }
+
+    @Override
+    public CompletableFuture<JudgeResponse> invokeStructuredWithUsageAsync(
+            List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
+        // Overridden so the async path keeps the usage; the interface default goes through
+        // invokeStructuredAsync, which returns the JSON alone.
+        return CompletableFuture.supplyAsync(
+                EvalScope.capturing(() -> invokeStructuredWithUsage(messages, jsonSchema)));
+    }
+
+    @Override
+    public CompletableFuture<JsonNode> invokeStructuredAsync(
+            List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
+        return invokeStructuredWithUsageAsync(messages, jsonSchema).thenApply(JudgeResponse::json);
+    }
+
+    @Override
+    public JudgeResponse invokeStructuredWithUsage(
+            List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
 
         if (mode == StructuredOutputMode.PROMPTED) {
             return invokePrompted(messages, jsonSchema);
@@ -70,7 +100,7 @@ public final class SpringAiJudgeModel implements JudgeModel {
         }
     }
 
-    private JsonNode invokeNative(
+    private JudgeResponse invokeNative(
             List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
 
         ChatOptions options = StructuredOutputChatOptions.builder()
@@ -78,11 +108,11 @@ public final class SpringAiJudgeModel implements JudgeModel {
                 .build();
 
         ChatResponse response = model.call(new Prompt(SpringAiMessages.toSpringAi(messages), options));
-        return JsonExtraction.firstObject(textOf(response));
+        return new JudgeResponse(JsonExtraction.firstObject(textOf(response)), usageOf(response));
     }
 
     /** Puts the schema in the prompt and pulls the JSON back out of the reply. */
-    private JsonNode invokePrompted(
+    private JudgeResponse invokePrompted(
             List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
 
         List<com.dvarahq.oss.evals4j.message.ChatMessage> withInstruction = new ArrayList<>(messages);
@@ -94,10 +124,22 @@ public final class SpringAiJudgeModel implements JudgeModel {
 
         try {
             ChatResponse response = model.call(new Prompt(SpringAiMessages.toSpringAi(withInstruction)));
-            return JsonExtraction.firstObject(textOf(response));
+            return new JudgeResponse(JsonExtraction.firstObject(textOf(response)), usageOf(response));
         } catch (RuntimeException e) {
             throw new JudgeInvocationException("The judge model call failed: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * Spring AI substitutes an empty usage, with zero counts, when the provider reports none;
+     * {@link JudgeUsage#fromCounts} reads that as unknown rather than free.
+     */
+    static JudgeUsage usageOf(ChatResponse response) {
+        if (response.getMetadata() == null) {
+            return null;
+        }
+        Usage usage = response.getMetadata().getUsage();
+        return usage == null ? null : JudgeUsage.fromCounts(usage.getPromptTokens(), usage.getCompletionTokens());
     }
 
     private static String textOf(ChatResponse response) {

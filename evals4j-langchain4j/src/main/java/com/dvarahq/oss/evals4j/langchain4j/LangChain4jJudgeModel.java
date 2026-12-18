@@ -8,14 +8,19 @@ import dev.langchain4j.model.chat.request.ResponseFormatType;
 import dev.langchain4j.model.chat.request.json.JsonRawSchema;
 import dev.langchain4j.model.chat.request.json.JsonSchema;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.output.TokenUsage;
+import com.dvarahq.oss.evals4j.EvalScope;
 import com.dvarahq.oss.evals4j.internal.Json;
 import com.dvarahq.oss.evals4j.internal.JsonExtraction;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeResponse;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.spi.StructuredOutputMode;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Drives evals4j evaluators with a LangChain4j {@link ChatModel}.
@@ -29,6 +34,10 @@ import java.util.Objects;
  *         .model(judge)
  *         .build();
  * }</pre>
+ *
+ * <p>Token usage is read from the response's {@code tokenUsage()} and reported through
+ * {@link #invokeStructuredWithUsage}. Under {@code AUTO}, a native attempt the provider rejects costs
+ * nothing that can be read, so only the call that produced the response is counted.
  */
 public final class LangChain4jJudgeModel implements JudgeModel {
 
@@ -51,6 +60,27 @@ public final class LangChain4jJudgeModel implements JudgeModel {
 
     @Override
     public JsonNode invokeStructured(
+            List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
+        return invokeStructuredWithUsage(messages, jsonSchema).json();
+    }
+
+    @Override
+    public CompletableFuture<JudgeResponse> invokeStructuredWithUsageAsync(
+            List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
+        // Overridden so the async path keeps the usage; the interface default goes through
+        // invokeStructuredAsync, which returns the JSON alone.
+        return CompletableFuture.supplyAsync(
+                EvalScope.capturing(() -> invokeStructuredWithUsage(messages, jsonSchema)));
+    }
+
+    @Override
+    public CompletableFuture<JsonNode> invokeStructuredAsync(
+            List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
+        return invokeStructuredWithUsageAsync(messages, jsonSchema).thenApply(JudgeResponse::json);
+    }
+
+    @Override
+    public JudgeResponse invokeStructuredWithUsage(
             List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
 
         if (mode == StructuredOutputMode.PROMPTED) {
@@ -75,7 +105,7 @@ public final class LangChain4jJudgeModel implements JudgeModel {
      * <p>LangChain4j's {@code JsonRawSchema} takes the schema verbatim, so nothing is lost converting
      * into its typed schema tree — which matters because evaluators build schemas dynamically.
      */
-    private JsonNode invokeNative(
+    private JudgeResponse invokeNative(
             List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
 
         String name = jsonSchema.path("title").asText("response");
@@ -92,11 +122,11 @@ public final class LangChain4jJudgeModel implements JudgeModel {
 
         ChatResponse response = model.chat(request);
         String text = response.aiMessage().text();
-        return JsonExtraction.firstObject(text);
+        return new JudgeResponse(JsonExtraction.firstObject(text), usageOf(response));
     }
 
     /** Puts the schema in the prompt and pulls the JSON back out of the reply. */
-    private JsonNode invokePrompted(
+    private JudgeResponse invokePrompted(
             List<com.dvarahq.oss.evals4j.message.ChatMessage> messages, JsonNode jsonSchema) {
 
         List<com.dvarahq.oss.evals4j.message.ChatMessage> withInstruction = new ArrayList<>(messages);
@@ -109,9 +139,14 @@ public final class LangChain4jJudgeModel implements JudgeModel {
             ChatResponse response = model.chat(ChatRequest.builder()
                     .messages(LangChain4jMessages.toLangChain4j(withInstruction))
                     .build());
-            return JsonExtraction.firstObject(response.aiMessage().text());
+            return new JudgeResponse(JsonExtraction.firstObject(response.aiMessage().text()), usageOf(response));
         } catch (RuntimeException e) {
             throw new JudgeInvocationException("The judge model call failed: " + e.getMessage(), e);
         }
+    }
+
+    static JudgeUsage usageOf(ChatResponse response) {
+        TokenUsage usage = response.tokenUsage();
+        return usage == null ? null : JudgeUsage.fromCounts(usage.inputTokenCount(), usage.outputTokenCount());
     }
 }

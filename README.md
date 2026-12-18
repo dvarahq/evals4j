@@ -441,6 +441,25 @@ that, so both adapters take a `StructuredOutputMode`:
 Prompted-mode recovery scans for a brace-balanced region, ignoring braces inside string literals, so
 a fenced or chatty reply still parses.
 
+### Token usage
+
+Both adapters read the provider's token counts, and the judge evaluators record them on the result:
+
+```java
+JudgeUsage usage = JudgeUsage.of(result);   // null when unknown
+usage.inputTokens();
+usage.outputTokens();
+```
+
+`LlmAsJudge` records its call, and so do the trajectory and code judges built on it. `CodeLlmAsJudge`
+and the code checkers also count an LLM code-extraction call. Usage is never guessed: a provider that
+reports none, or an evaluation where any one call's usage is unknown, records nothing rather than a
+partial or zero count. `JsonMatchEvaluator`'s judge calls are not attributed to its per-key results,
+since one call can score several keys.
+
+A custom `JudgeModel` that implements only `invokeStructured` keeps working and reports no usage. To
+report it, override `invokeStructuredWithUsage` (and its async twin) and return a `JudgeResponse`.
+
 ---
 
 ## Build

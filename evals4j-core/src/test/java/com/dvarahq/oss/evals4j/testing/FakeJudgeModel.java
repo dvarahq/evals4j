@@ -4,18 +4,25 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.dvarahq.oss.evals4j.internal.Json;
 import com.dvarahq.oss.evals4j.message.ChatMessage;
+import com.dvarahq.oss.evals4j.EvalScope;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeResponse;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * A judge that returns scripted responses, so the whole judge path can be tested offline.
  *
  * <p>Also records every prompt and schema it was handed, which is how the prompt-formatting,
  * few-shot and schema-construction tests assert what the model would actually have seen.
+ *
+ * <p>Reports no token usage unless {@link #withUsage} says otherwise, like an adapter that cannot
+ * read it.
  */
 public final class FakeJudgeModel implements JudgeModel {
 
@@ -49,6 +56,26 @@ public final class FakeJudgeModel implements JudgeModel {
     public FakeJudgeModel andThen(JsonNode response) {
         responses.add(response);
         return this;
+    }
+
+    private JudgeUsage usage;
+
+    /** Reports this usage for every call, as an adapter that reads it from its framework would. */
+    public FakeJudgeModel withUsage(long inputTokens, long outputTokens) {
+        this.usage = new JudgeUsage(inputTokens, outputTokens);
+        return this;
+    }
+
+    @Override
+    public JudgeResponse invokeStructuredWithUsage(List<ChatMessage> messages, JsonNode jsonSchema) {
+        return new JudgeResponse(invokeStructured(messages, jsonSchema), usage);
+    }
+
+    @Override
+    public CompletableFuture<JudgeResponse> invokeStructuredWithUsageAsync(
+            List<ChatMessage> messages, JsonNode jsonSchema) {
+        return CompletableFuture.supplyAsync(
+                EvalScope.capturing(() -> invokeStructuredWithUsage(messages, jsonSchema)));
     }
 
     @Override

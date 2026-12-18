@@ -7,6 +7,8 @@ import com.dvarahq.oss.evals4j.internal.Json;
 import com.dvarahq.oss.evals4j.message.ChatMessage;
 import com.dvarahq.oss.evals4j.message.Messages;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeResponse;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 
 import java.util.List;
 import java.util.function.Function;
@@ -70,13 +72,26 @@ public final class CodeExtractor {
 
     /** The extracted code, or {@code null} when the output contains none. */
     public String extract(Object outputs) {
+        return extractWithUsage(outputs).code();
+    }
+
+    /**
+     * The extracted code and what extracting it cost.
+     *
+     * @param code the code, or {@code null} when the output contains none
+     * @param calledJudge whether extraction made a judge call, so its cost belongs in the result
+     * @param usage that call's usage, or {@code null} when it made none or the adapter cannot tell
+     */
+    record Extraction(String code, boolean calledJudge, JudgeUsage usage) {}
+
+    Extraction extractWithUsage(Object outputs) {
         if (custom != null) {
-            return custom.apply(outputs);
+            return new Extraction(custom.apply(outputs), false, null);
         }
         String text = Messages.finalOutputAsString(outputs);
         return switch (strategy) {
-            case NONE -> text;
-            case MARKDOWN_CODE_BLOCKS -> CodeExtraction.fromMarkdownCodeBlocks(text);
+            case NONE -> new Extraction(text, false, null);
+            case MARKDOWN_CODE_BLOCKS -> new Extraction(CodeExtraction.fromMarkdownCodeBlocks(text), false, null);
             case LLM -> extractWithLlm(text);
         };
     }
@@ -89,18 +104,19 @@ public final class CodeExtractor {
      * within the {@link JudgeModel} SPI, so it works with every adapter rather than only those that
      * expose tool binding.
      */
-    private String extractWithLlm(String text) {
-        JsonNode response = model.invokeStructured(
+    private Extraction extractWithLlm(String text) {
+        JudgeResponse judged = model.invokeStructuredWithUsage(
                 List.of(
                         ChatMessage.system(LLM_EXTRACTION_SYSTEM_PROMPT),
                         ChatMessage.user(LLM_EXTRACTION_USER_PROMPT.formatted(text))),
                 extractionSchema());
+        JsonNode response = judged.json();
 
         if (!response.path("has_code").asBoolean(false)) {
-            return null;
+            return new Extraction(null, true, judged.usage());
         }
         String extracted = response.path("code").asText("");
-        return extracted.isEmpty() ? null : extracted;
+        return new Extraction(extracted.isEmpty() ? null : extracted, true, judged.usage());
     }
 
     static ObjectNode extractionSchema() {

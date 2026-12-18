@@ -40,6 +40,28 @@ public interface JudgeModel {
                 EvalScope.capturing(() -> invokeStructured(messages, jsonSchema)));
     }
 
+    /**
+     * Invokes the model and reports what the call cost along with the response.
+     *
+     * <p>The default reports no usage, so an implementation that only overrides
+     * {@link #invokeStructured} keeps working unchanged; it simply cannot be budgeted by tokens.
+     * Adapters that can read usage from their framework override this, and have
+     * {@link #invokeStructured} return its {@link JudgeResponse#json()}.
+     */
+    default JudgeResponse invokeStructuredWithUsage(List<ChatMessage> messages, JsonNode jsonSchema) {
+        return JudgeResponse.of(invokeStructured(messages, jsonSchema));
+    }
+
+    /**
+     * Asynchronous variant of {@link #invokeStructuredWithUsage}. The default goes through
+     * {@link #invokeStructuredAsync}, so an adapter's natively async call is kept, and reports no
+     * usage; an adapter that overrides the synchronous method should override this too.
+     */
+    default CompletableFuture<JudgeResponse> invokeStructuredWithUsageAsync(
+            List<ChatMessage> messages, JsonNode jsonSchema) {
+        return invokeStructuredAsync(messages, jsonSchema).thenApply(JudgeResponse::of);
+    }
+
     /** Thrown when the judge model cannot be called or its response cannot be read. */
     class JudgeInvocationException extends RuntimeException {
         public JudgeInvocationException(String message) {

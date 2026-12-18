@@ -1,5 +1,7 @@
 package com.dvarahq.oss.evals4j.langchain4j;
 
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
+import dev.langchain4j.model.output.TokenUsage;
 import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.data.message.SystemMessage;
 import dev.langchain4j.data.message.UserMessage;
@@ -183,5 +185,65 @@ class LangChain4jJudgeModelTest {
                 });
 
         assertThat(provider.embed("anything")).containsExactly(1f, 2f);
+    }
+
+    private static ChatModel replyingWithUsage(String reply, TokenUsage usage) {
+        return new ChatModel() {
+            @Override
+            public dev.langchain4j.model.chat.response.ChatResponse chat(ChatRequest request) {
+                return dev.langchain4j.model.chat.response.ChatResponse.builder()
+                        .aiMessage(AiMessage.from(reply))
+                        .tokenUsage(usage)
+                        .build();
+            }
+        };
+    }
+
+    private static final String VERDICT = "{\"reasoning\": \"Fine.\", \"score\": true}";
+
+    @Test
+    void reportsTheTokenUsageFromTheResponse() {
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(LangChain4jJudgeModel.of(replyingWithUsage(VERDICT, new TokenUsage(120, 30))))
+                .build()
+                .evaluate("q", "a");
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(120, 30));
+    }
+
+    @Test
+    void reportsNoUsageWhenTheResponseHasNone() {
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(LangChain4jJudgeModel.of(replyingWithUsage(VERDICT, null)))
+                .build()
+                .evaluate("q", "a");
+
+        assertThat(JudgeUsage.of(result)).isNull();
+    }
+
+    @Test
+    void theAsyncPathKeepsTheUsage() {
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(LangChain4jJudgeModel.of(replyingWithUsage(VERDICT, new TokenUsage(80, 12))))
+                .build()
+                .evaluateAsync(EvalRequest.of("q", "a"))
+                .join();
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(80, 12));
+    }
+
+    @Test
+    void thePromptedFallbackReportsUsageToo() {
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(LangChain4jJudgeModel.of(
+                        replyingWithUsage(VERDICT, new TokenUsage(50, 7)), StructuredOutputMode.PROMPTED))
+                .build()
+                .evaluate("q", "a");
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(50, 7));
     }
 }

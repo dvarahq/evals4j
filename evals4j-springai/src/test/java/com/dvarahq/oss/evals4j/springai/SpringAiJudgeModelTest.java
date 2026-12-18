@@ -6,12 +6,15 @@ import com.dvarahq.oss.evals4j.message.ChatMessage;
 import com.dvarahq.oss.evals4j.prompt.Prompts;
 import com.dvarahq.oss.evals4j.result.EvaluatorResult;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.spi.StructuredOutputMode;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.ChatResponseMetadata;
+import org.springframework.ai.chat.metadata.DefaultUsage;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -177,5 +180,70 @@ class SpringAiJudgeModelTest {
         });
 
         assertThat(provider.embed("anything")).containsExactly(1f, 2f);
+    }
+
+    /** A ChatModel whose replies carry the given usage, as a provider that reports it would. */
+    private static ChatModel replyingWithUsage(String reply, Integer promptTokens, Integer completionTokens) {
+        return new ChatModel() {
+            @Override
+            public ChatResponse call(Prompt prompt) {
+                return new ChatResponse(
+                        List.of(new Generation(new AssistantMessage(reply))),
+                        ChatResponseMetadata.builder()
+                                .usage(new DefaultUsage(promptTokens, completionTokens))
+                                .build());
+            }
+        };
+    }
+
+    private static final String VERDICT = "{\"reasoning\": \"Fine.\", \"score\": true}";
+
+    @Test
+    void reportsTheTokenUsageFromTheResponseMetadata() {
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(SpringAiJudgeModel.of(replyingWithUsage(VERDICT, 120, 30)))
+                .build()
+                .evaluate("q", "a");
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(120, 30));
+    }
+
+    @Test
+    void reportsNoUsageRatherThanZeroWhenTheProviderIsSilent() {
+        // Spring AI fills in an empty usage, with zero counts, when the provider reports none.
+        RecordingChatModel silent = new RecordingChatModel(prompt -> VERDICT);
+
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(SpringAiJudgeModel.of(silent))
+                .build()
+                .evaluate("q", "a");
+
+        assertThat(JudgeUsage.of(result)).isNull();
+        assertThat(result.metadata()).doesNotContainKey(JudgeUsage.METADATA_KEY);
+    }
+
+    @Test
+    void theAsyncPathKeepsTheUsage() {
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(SpringAiJudgeModel.of(replyingWithUsage(VERDICT, 80, 12)))
+                .build()
+                .evaluateAsync(EvalRequest.of("q", "a"))
+                .join();
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(80, 12));
+    }
+
+    @Test
+    void thePromptedFallbackReportsUsageToo() {
+        EvaluatorResult result = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .model(SpringAiJudgeModel.of(replyingWithUsage(VERDICT, 50, 7), StructuredOutputMode.PROMPTED))
+                .build()
+                .evaluate("q", "a");
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(50, 7));
     }
 }

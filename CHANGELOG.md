@@ -8,6 +8,24 @@ in [PARITY.md](PARITY.md).
 In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
 [0.4.0](#040--2026-08-04).
 
+### Added
+
+- Judge token usage. `JudgeModel` gains `invokeStructuredWithUsage` and its async twin, returning a
+  `JudgeResponse` with the parsed JSON and a `JudgeUsage` (input and output tokens). Their defaults
+  report no usage, so a custom `JudgeModel` that only implements `invokeStructured` is unaffected.
+  ([#23](https://github.com/dvarahq/evals4j/issues/23))
+  - Both adapters read the provider's counts, on the native and prompted paths and the async path.
+    A provider that reports none is recorded as unknown, not zero; Spring AI's zero-filled empty
+    usage is read the same way.
+  - `LlmAsJudge`, and the trajectory and code judges built on it, record their call's usage in the
+    result's metadata under `judge_usage`; `JudgeUsage.of(result)` reads it back. `CodeLlmAsJudge`
+    and the code checkers add an LLM extraction call's usage. When any call's usage is unknown the
+    result records none, rather than a partial sum.
+  - `FakeJudgeModel.withUsage` scripts usage for offline tests.
+
+  Not yet attributed: `JsonMatchEvaluator`'s judge calls, since one call can score several keys,
+  and `SimulatedUser`, which is not an evaluator.
+
 ### Changed
 
 - `EvalReport.readJson` now reads the `schema` field it has written since 0.4.0, and treats a

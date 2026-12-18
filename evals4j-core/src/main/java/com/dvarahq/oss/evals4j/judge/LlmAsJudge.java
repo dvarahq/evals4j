@@ -15,6 +15,8 @@ import com.dvarahq.oss.evals4j.result.EvaluatorResult;
 import com.dvarahq.oss.evals4j.result.Score;
 import com.dvarahq.oss.evals4j.spi.EvalTracer;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeResponse;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -120,15 +122,16 @@ public final class LlmAsJudge implements Evaluator {
     }
 
     private ScorerOutput score(EvalRequest request) {
-        return toScorerOutput(model.invokeStructured(buildMessages(request), schemaFor()));
+        return toScorerOutput(model.invokeStructuredWithUsage(buildMessages(request), schemaFor()));
     }
 
     private CompletableFuture<ScorerOutput> scoreAsync(EvalRequest request) {
-        return model.invokeStructuredAsync(buildMessages(request), schemaFor())
+        return model.invokeStructuredWithUsageAsync(buildMessages(request), schemaFor())
                 .thenApply(this::toScorerOutput);
     }
 
-    private ScorerOutput toScorerOutput(JsonNode response) {
+    private ScorerOutput toScorerOutput(JudgeResponse judged) {
+        JsonNode response = judged.json();
         JsonNode scoreNode = response.get("score");
         if (scoreNode == null) {
             if (outputSchema != null) {
@@ -150,7 +153,10 @@ public final class LlmAsJudge implements Evaluator {
             JsonNode reasoningNode = response.get("reasoning");
             reasoning = reasoningNode == null || reasoningNode.isNull() ? null : reasoningNode.asText();
         }
-        return ScorerOutput.of(score, reasoning);
+        // Recorded only when the adapter reported it; absent means unknown, never zero.
+        return judged.usage() == null
+                ? ScorerOutput.of(score, reasoning)
+                : ScorerOutput.of(score, reasoning, Map.of(JudgeUsage.METADATA_KEY, judged.usage()));
     }
 
     private JsonNode schemaFor() {
