@@ -454,6 +454,38 @@ automatically from the starter, publishing `evals4j.evaluation.score` and
 `evals4j.evaluation.duration` tagged by evaluator and feedback key. Boolean scores record as 0 or 1,
 so the mean is the pass rate.
 
+### Scoring live traffic in the background
+
+`BackgroundScorer` scores a sample of production calls without slowing them down or overspending:
+
+```java
+BackgroundScorer scorer = BackgroundScorer.builder()
+        .evaluator(conciseness)
+        .sampleRate(0.05)              // score 5% of calls
+        .concurrency(4)                // judge calls in flight at once
+        .queueCapacity(1_000)          // sampled calls waiting for a worker
+        .tokenBudgetPerHour(200_000)   // pause sampling once spent
+        .onResult(call -> store(call.results()))
+        .build();
+
+scorer.submit(EvalRequest.of(question, answer));   // returns at once, always
+```
+
+- **`submit` never blocks.** It returns a `Submission` saying what happened: `QUEUED`,
+  `NOT_SAMPLED`, `BUDGET_SPENT`, `QUEUE_FULL` or `STOPPED`. A full queue drops the call rather
+  than waiting.
+- **The budget counts what results report.** Each result's `judge_usage` is charged to the current
+  period, and sampling pauses until the next one once it's spent. Calls already queued still run,
+  so a period can end slightly over. An evaluator that reports no usage can't be charged;
+  `metrics().resultsWithoutUsage()` counts those results so the gap is visible.
+- **`metrics()`** gives calls submitted, sampled, queued, scored, failed and dropped, tokens spent,
+  and whether the budget is currently spent.
+- **Close it on shutdown.** `close()` stops taking calls and gives queued ones the shutdown timeout
+  (30 seconds by default) to finish. Worker threads are daemons, so a forgotten runner never keeps
+  the JVM up.
+
+Storing or charting the results is left to the callback.
+
 ---
 
 ## Experiments

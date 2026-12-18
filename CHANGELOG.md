@@ -62,6 +62,16 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
 
   Judge token usage per case is not recorded yet.
 
+- `BackgroundScorer`, for scoring a sample of live traffic without slowing it down.
+  ([#17](https://github.com/dvarahq/evals4j/issues/17))
+  - `submit` returns at once in every case and says what it did: queued, not sampled, budget spent,
+    queue full, or stopped.
+  - A sample rate, a cap on calls scored at once, and a bounded queue that drops rather than waits.
+  - A token budget per period, charged from each result's judge usage. Sampling pauses once it is
+    spent and resumes in the next period.
+  - Results and errors go to callbacks on the worker threads. `metrics()` counts every outcome,
+    tokens spent, and results that reported no usage, which the budget could not charge.
+
 ### Changed
 
 - `EvalReport.readJson` now reads the `schema` field it has written since 0.4.0, and treats a
