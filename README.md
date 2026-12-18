@@ -456,6 +456,56 @@ so the mean is the pass rate.
 
 ---
 
+## Experiments
+
+`@EvalSuite` tracks a trend across test runs. To change a prompt, a model or a retriever and see
+*which cases* got better or worse, run both versions over the same dataset and compare them.
+
+```java
+Dataset dataset = Dataset.fromJsonLines(Path.of("evals/support.jsonl"));   // or fromCsv, or Dataset.of(...)
+
+ExperimentResult result = Experiment.builder()
+        .name("prompt-v2")
+        .dataset(dataset)
+        .task(c -> assistant.answer((String) c.inputs()))
+        .evaluators(correctness, faithfulness)
+        .concurrency(8)
+        .build()
+        .run();
+
+result.writeJson(Path.of("target/experiments/prompt-v2.json"));
+
+ExperimentComparison diff = ExperimentComparison.of(
+        ExperimentResult.readJson(Path.of("evals/baseline.json")), result);
+System.out.println(diff.toMarkdown());   // average change per scorer, then the cases that moved
+```
+
+A dataset row has an `id`, `inputs`, and optionally `reference_outputs` and `context` (one passage,
+or a list of them for the RAG scorers); any other field is kept as metadata. JSON Lines keeps each
+value's JSON shape. In CSV every value is a string, and a `context` cell holding a JSON array of
+strings is read as several passages.
+
+- **Cases run in parallel** up to `concurrency`, and results come back in dataset order.
+- **A case that throws** — the application or a scorer — is recorded with its error and no score,
+  and the run carries on. Failed cases are counted on their own and left out of the means.
+- **Comparisons match cases by id.** A case in only one run, or failed in either, is listed rather
+  than compared, so the averages are over the same cases on both sides.
+- **The result file is versioned**, and `readJson` refuses a version it does not know.
+- Each row records the output, every score and comment, and the time taken. Judge token counts are
+  not recorded yet; see [#23](https://github.com/dvarahq/evals4j/issues/23).
+
+To fail the build on a regression, keep a baseline result file with the code and assert against it:
+
+```java
+ExperimentAssert.assertNoRegression(Path.of("evals/baseline.json"), result, 0.05);
+```
+
+The assertion fails when any scorer's average falls by more than the tolerance, and its message
+lists the cases that fell. A missing baseline file fails too, so a mistyped path cannot switch the
+check off.
+
+---
+
 ## Writing your own
 
 ```java

@@ -44,6 +44,24 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
   answer and scores the share the passages cover; it fails without a reference answer. Both put a
   verdict per passage or claim in the metadata. ([#15](https://github.com/dvarahq/evals4j/issues/15))
 
+- Datasets, experiments and run comparison, in a new `experiment` package in core.
+  ([#16](https://github.com/dvarahq/evals4j/issues/16))
+  - `Dataset` loads cases from JSON Lines or CSV, or is built in code. Each case has an id, inputs,
+    and optional reference outputs and context; ids must be unique.
+  - `Experiment` runs a task over the dataset in parallel, scores each answer with any evaluators,
+    and returns an `ExperimentResult` in dataset order. A case whose task or scorer throws is
+    recorded with its error and the run continues; failed cases are counted and left out of the
+    means.
+  - `ExperimentResult.writeJson` and `readJson` save and load a run. The file carries a schema
+    version, and the reader refuses any other.
+  - `ExperimentComparison` matches two runs by case id and lists the cases that improved or
+    regressed, the average change per scorer over the cases compared, and the cases in only one run
+    or failed in either.
+  - `ExperimentAssert.assertNoRegression`, in `evals4j-junit5`, fails a build when a scorer's average
+    drops further than a tolerance against a baseline result file.
+
+  Judge token usage per case is not recorded yet.
+
 ### Changed
 
 - `EvalReport.readJson` now reads the `schema` field it has written since 0.4.0, and treats a
@@ -60,6 +78,11 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
   well as `AutoCloseable`; Jupiter closes it through exactly one of the two, so the gate still runs
   once. Verified against JUnit 5.12.2, 5.14.0 and 6.0.3.
   ([#6](https://github.com/dvarahq/evals4j/issues/6))
+
+### Dependencies
+
+- `evals4j-core` now depends on `jackson-dataformat-csv`, for `Dataset.fromCsv`. It comes from the
+  Jackson BOM already in use, at the same version as `jackson-databind`.
 
 ### Documentation
 

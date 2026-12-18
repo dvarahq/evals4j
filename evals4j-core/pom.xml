@@ -24,6 +24,11 @@
       <artifactId>jackson-databind</artifactId>
     </dependency>
     <dependency>
+      <!-- Dataset.fromCsv. Same family and BOM as databind, so it adds no version to manage. -->
+      <groupId>com.fasterxml.jackson.dataformat</groupId>
+      <artifactId>jackson-dataformat-csv</artifactId>
+    </dependency>
+    <dependency>
       <groupId>org.slf4j</groupId>
       <artifactId>slf4j-api</artifactId>
     </dependency>
