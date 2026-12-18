@@ -36,8 +36,11 @@ import java.util.Map;
  */
 public final class EvalReport implements EvalTracer {
 
-    /** Bumped only if the JSON shape changes incompatibly; a reader ignores what it does not know. */
-    private static final int SCHEMA_VERSION = 1;
+    /**
+     * Bumped only if the JSON shape changes incompatibly; a reader ignores fields it does not know.
+     * {@link #readJson} reads only this version, so a bump must teach it to migrate the old one.
+     */
+    static final int SCHEMA_VERSION = 1;
 
     /** Shown in the change column for a key the baseline has never seen. */
     private static final String NO_BASELINE = "—";
@@ -109,13 +112,23 @@ public final class EvalReport implements EvalTracer {
      * <p>Absent, empty or unparseable input yields an empty map rather than throwing. A history file
      * is a convenience, and a corrupt one must never be the reason a test run fails — the run would
      * fail for a reason that has nothing to do with the code under evaluation.
+     *
+     * <p>A {@code schema} other than {@value #SCHEMA_VERSION} is treated the same way. A newer shape
+     * read as this one could yield plausible but wrong means, and a wrong baseline is worse than none:
+     * it would trip or mask the {@code maxDrop} gate. A missing {@code schema} is read as version 1,
+     * the only shape that predates the check.
      */
     public static Map<String, KeySummary> readJson(Path source) {
         if (source == null || !Files.isRegularFile(source)) {
             return Map.of();
         }
         try {
-            JsonNode keys = Json.read(Files.readString(source, StandardCharsets.UTF_8)).get("keys");
+            JsonNode root = Json.read(Files.readString(source, StandardCharsets.UTF_8));
+            JsonNode schema = root.get("schema");
+            if (schema != null && !(schema.isIntegralNumber() && schema.asInt() == SCHEMA_VERSION)) {
+                return Map.of();
+            }
+            JsonNode keys = root.get("keys");
             if (keys == null || !keys.isObject()) {
                 return Map.of();
             }

@@ -8,6 +8,14 @@ in [PARITY.md](PARITY.md).
 In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
 [0.4.0](#040--2026-08-04).
 
+### Changed
+
+- `EvalReport.readJson` now reads the `schema` field it has written since 0.4.0, and treats a
+  baseline with any version other than 1 as no baseline, the same as a corrupt file: a newer shape
+  read as this one could produce plausible but wrong means and trip or mask the `maxDrop` gate. A
+  file with no `schema` field is read as version 1. Every file 0.4.0 wrote reads exactly as before.
+  ([#4](https://github.com/dvarahq/evals4j/issues/4))
+
 ### Documentation
 
 - Corrected the upstream re-check in [PARITY.md](PARITY.md). It read "upstream `main` is 65 commits
