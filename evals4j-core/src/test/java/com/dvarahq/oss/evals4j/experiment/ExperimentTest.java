@@ -1,5 +1,9 @@
 package com.dvarahq.oss.evals4j.experiment;
 
+import com.dvarahq.oss.evals4j.judge.LlmAsJudge;
+import com.dvarahq.oss.evals4j.prompt.Prompts;
+import com.dvarahq.oss.evals4j.testing.FakeJudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.EvalScope;
 import com.dvarahq.oss.evals4j.Evaluator;
 import com.dvarahq.oss.evals4j.ScorerOutput;
@@ -196,5 +200,28 @@ class ExperimentTest {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    @Test
+    void recordsEachScoresJudgeUsageAndTheRunsTotal() {
+        LlmAsJudge judge = LlmAsJudge.builder()
+                .prompt(Prompts.CONCISENESS_PROMPT)
+                .feedbackKey("conciseness")
+                .model(FakeJudgeModel.scoring(true, "fine").withUsage(100, 20))
+                .build();
+
+        // capitals() already scores with exact match; this adds the judge beside it.
+        ExperimentResult result = capitals().evaluators(judge).build().run();
+
+        ExperimentResult.CaseResult france = result.cases().get(0);
+        assertThat(france.score("conciseness").usage()).isEqualTo(new JudgeUsage(100, 20));
+        // Exact match calls no judge, so it reports nothing and adds nothing.
+        assertThat(france.score("exact_match").usage()).isNull();
+        assertThat(result.judgeUsage()).isEqualTo(new JudgeUsage(300, 60));
+    }
+
+    @Test
+    void aRunWhereNoScorerReportsUsageHasNoTotal() {
+        assertThat(capitals().build().run().judgeUsage()).isNull();
     }
 }

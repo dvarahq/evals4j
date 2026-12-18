@@ -13,6 +13,7 @@ import com.dvarahq.oss.evals4j.result.EvaluatorResult;
 import com.dvarahq.oss.evals4j.result.Score;
 import com.dvarahq.oss.evals4j.spi.EvalTracer;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -100,7 +101,8 @@ public final class ContextPrecisionEvaluator implements Evaluator {
         if (passages.isEmpty()) {
             return noPassages();
         }
-        return toOutput(passages.size(), model.invokeStructured(prompt, SCHEMA));
+        JudgeResponse judged = model.invokeStructuredWithUsage(prompt, SCHEMA);
+        return RagSupport.withUsage(toOutput(passages.size(), judged.json()), judged.usage());
     }
 
     private CompletableFuture<ScorerOutput> scoreAsync(EvalRequest request) {
@@ -110,8 +112,8 @@ public final class ContextPrecisionEvaluator implements Evaluator {
         if (passages.isEmpty()) {
             return CompletableFuture.completedFuture(noPassages());
         }
-        return model.invokeStructuredAsync(prompt, SCHEMA)
-                .thenApply(response -> toOutput(passages.size(), response));
+        return model.invokeStructuredWithUsageAsync(prompt, SCHEMA)
+                .thenApply(judged -> RagSupport.withUsage(toOutput(passages.size(), judged.json()), judged.usage()));
     }
 
     private static List<ChatMessage> prompt(EvalRequest request, List<String> passages) {

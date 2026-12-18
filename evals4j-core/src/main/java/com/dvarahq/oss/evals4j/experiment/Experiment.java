@@ -3,6 +3,7 @@ package com.dvarahq.oss.evals4j.experiment;
 import com.dvarahq.oss.evals4j.EvalScope;
 import com.dvarahq.oss.evals4j.Evaluator;
 import com.dvarahq.oss.evals4j.result.EvaluatorResult;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -122,7 +123,8 @@ public final class Experiment {
                         throw new IllegalStateException(
                                 "Two scores under the key \"" + result.key() + "\"; give one evaluator another feedbackKey");
                     }
-                    scores.add(new ExperimentResult.ScoreEntry(result.key(), result.score(), result.comment()));
+                    scores.add(new ExperimentResult.ScoreEntry(
+                            result.key(), result.score(), result.comment(), JudgeUsage.of(result)));
                 }
             }
             return new ExperimentResult.CaseResult(c.id(), output, scores, null, elapsedMillis(start));

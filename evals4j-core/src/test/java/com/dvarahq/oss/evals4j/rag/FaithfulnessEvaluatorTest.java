@@ -1,5 +1,6 @@
 package com.dvarahq.oss.evals4j.rag;
 
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.EvalRequest;
 import com.dvarahq.oss.evals4j.internal.Json;
 import com.dvarahq.oss.evals4j.prompt.PromptTemplate;
@@ -328,5 +329,49 @@ class FaithfulnessEvaluatorTest {
                 .containsExactlyInAnyOrder("inputs", "outputs");
         assertThat(PromptTemplate.variablesOf(ClaimCheck.VERDICTS_PROMPT))
                 .containsExactlyInAnyOrder("context", "claims");
+    }
+
+    // ------------------------------------------------------------------ token usage
+
+    @Test
+    void recordsBothJudgeCallsUsage() {
+        FakeJudgeModel model = FakeJudgeModel.returning(
+                        claims("Finished in 1889."), verdicts(v(1, "supported", 1)))
+                .withUsage(100, 20);
+
+        EvaluatorResult result = FaithfulnessEvaluator.builder().model(model).build().evaluate(request(PASSAGES));
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(200, 40));
+    }
+
+    @Test
+    void recordsBothJudgeCallsUsageOnTheAsyncPath() {
+        FakeJudgeModel model = FakeJudgeModel.returning(
+                        claims("Finished in 1889."), verdicts(v(1, "supported", 1)))
+                .withUsage(100, 20);
+
+        EvaluatorResult result = FaithfulnessEvaluator.builder().model(model).build()
+                .evaluateAsync(request(PASSAGES)).join();
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(200, 40));
+    }
+
+    @Test
+    void anAnswerWithNoClaimsRecordsTheOneCallItMade() {
+        FakeJudgeModel model = FakeJudgeModel.returning(claims()).withUsage(100, 20);
+
+        EvaluatorResult result = FaithfulnessEvaluator.builder().model(model).build().evaluate(request(PASSAGES));
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(100, 20));
+    }
+
+    @Test
+    void recordsNoUsageWhenTheJudgeReportsNone() {
+        FakeJudgeModel model = FakeJudgeModel.returning(
+                claims("Finished in 1889."), verdicts(v(1, "supported", 1)));
+
+        EvaluatorResult result = FaithfulnessEvaluator.builder().model(model).build().evaluate(request(PASSAGES));
+
+        assertThat(result.metadata()).doesNotContainKey(JudgeUsage.METADATA_KEY);
     }
 }

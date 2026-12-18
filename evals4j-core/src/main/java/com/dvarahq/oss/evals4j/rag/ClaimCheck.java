@@ -7,11 +7,14 @@ import com.dvarahq.oss.evals4j.message.ChatMessage;
 import com.dvarahq.oss.evals4j.prompt.PromptTemplate;
 import com.dvarahq.oss.evals4j.result.Score;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeResponse;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -72,31 +75,40 @@ final class ClaimCheck {
     }
 
     ScorerOutput score(String question, String text, List<String> passages) {
-        List<String> claims = readClaims(model.invokeStructured(claimsPrompt(question, text), CLAIMS_SCHEMA));
+        JudgeResponse split = model.invokeStructuredWithUsage(claimsPrompt(question, text), CLAIMS_SCHEMA);
+        List<String> claims = readClaims(split.json());
         if (claims.isEmpty()) {
-            return noClaims();
+            return RagSupport.withUsage(noClaims(), split.usage());
         }
         List<String> checked = claims.subList(0, Math.min(claims.size(), maxClaims));
         if (passages.isEmpty()) {
-            return withoutContext(claims, checked);
+            return RagSupport.withUsage(withoutContext(claims, checked), split.usage());
         }
-        JsonNode verdicts = model.invokeStructured(verdictsPrompt(passages, checked), VERDICTS_SCHEMA);
-        return toOutput(claims, checked, passages, verdicts);
+        JudgeResponse verdicts = model.invokeStructuredWithUsage(verdictsPrompt(passages, checked), VERDICTS_SCHEMA);
+        return RagSupport.withUsage(
+                toOutput(claims, checked, passages, verdicts.json()), bothCalls(split, verdicts));
     }
 
     CompletableFuture<ScorerOutput> scoreAsync(String question, String text, List<String> passages) {
-        return model.invokeStructuredAsync(claimsPrompt(question, text), CLAIMS_SCHEMA).thenCompose(response -> {
-            List<String> claims = readClaims(response);
+        return model.invokeStructuredWithUsageAsync(claimsPrompt(question, text), CLAIMS_SCHEMA).thenCompose(split -> {
+            List<String> claims = readClaims(split.json());
             if (claims.isEmpty()) {
-                return CompletableFuture.completedFuture(noClaims());
+                return CompletableFuture.completedFuture(RagSupport.withUsage(noClaims(), split.usage()));
             }
             List<String> checked = claims.subList(0, Math.min(claims.size(), maxClaims));
             if (passages.isEmpty()) {
-                return CompletableFuture.completedFuture(withoutContext(claims, checked));
+                return CompletableFuture.completedFuture(
+                        RagSupport.withUsage(withoutContext(claims, checked), split.usage()));
             }
-            return model.invokeStructuredAsync(verdictsPrompt(passages, checked), VERDICTS_SCHEMA)
-                    .thenApply(verdicts -> toOutput(claims, checked, passages, verdicts));
+            return model.invokeStructuredWithUsageAsync(verdictsPrompt(passages, checked), VERDICTS_SCHEMA)
+                    .thenApply(verdicts -> RagSupport.withUsage(
+                            toOutput(claims, checked, passages, verdicts.json()), bothCalls(split, verdicts)));
         });
+    }
+
+    /** Both calls' usage, or unknown if either is: a partial sum would understate the cost. */
+    private static JudgeUsage bothCalls(JudgeResponse split, JudgeResponse verdicts) {
+        return JudgeUsage.sum(Arrays.asList(split.usage(), verdicts.usage()));
     }
 
     private static List<ChatMessage> claimsPrompt(String question, String text) {

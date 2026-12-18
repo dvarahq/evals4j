@@ -2,6 +2,7 @@ package com.dvarahq.oss.evals4j.experiment;
 
 import com.dvarahq.oss.evals4j.internal.Json;
 import com.dvarahq.oss.evals4j.result.Score;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -35,11 +36,19 @@ public final class ExperimentResult {
      */
     public static final int SCHEMA_VERSION = 1;
 
-    /** One score a case received, under the scorer's feedback key. */
-    public record ScoreEntry(String key, Score score, String comment) {
+    /**
+     * One score a case received, under the scorer's feedback key.
+     *
+     * @param usage the judge tokens the score cost, or {@code null} when the scorer reported none
+     */
+    public record ScoreEntry(String key, Score score, String comment, JudgeUsage usage) {
         public ScoreEntry {
             Objects.requireNonNull(key, "key");
             Objects.requireNonNull(score, "score");
+        }
+
+        public ScoreEntry(String key, Score score, String comment) {
+            this(key, score, comment, null);
         }
     }
 
@@ -97,6 +106,22 @@ public final class ExperimentResult {
         return cases;
     }
 
+    /**
+     * The judge tokens the scores report, summed over every case, or {@code null} when none reports
+     * any. Scores without usage add nothing, so this understates the cost when some judges are silent.
+     */
+    public JudgeUsage judgeUsage() {
+        JudgeUsage total = null;
+        for (CaseResult c : cases) {
+            for (ScoreEntry entry : c.scores()) {
+                if (entry.usage() != null) {
+                    total = total == null ? entry.usage() : total.plus(entry.usage());
+                }
+            }
+        }
+        return total;
+    }
+
     public int failedCount() {
         return (int) cases.stream().filter(CaseResult::failed).count();
     }
@@ -147,6 +172,11 @@ public final class ExperimentResult {
                     score.put("score", entry.score().doubleValue());
                 }
                 score.put("comment", entry.comment());
+                if (entry.usage() != null) {
+                    ObjectNode usage = score.putObject("usage");
+                    usage.put("inputTokens", entry.usage().inputTokens());
+                    usage.put("outputTokens", entry.usage().outputTokens());
+                }
             }
             if (c.error() != null) {
                 row.put("error", c.error());
@@ -197,10 +227,14 @@ public final class ExperimentResult {
                 List<ScoreEntry> scores = new ArrayList<>();
                 for (JsonNode score : row.withArray("scores")) {
                     JsonNode comment = score.get("comment");
+                    JsonNode usage = score.get("usage");
                     scores.add(new ScoreEntry(
                             score.get("key").asText(),
                             Score.coerce(Json.MAPPER.convertValue(score.get("score"), Object.class)),
-                            comment == null || comment.isNull() ? null : comment.asText()));
+                            comment == null || comment.isNull() ? null : comment.asText(),
+                            usage == null || usage.isNull()
+                                    ? null
+                                    : new JudgeUsage(usage.path("inputTokens").asLong(), usage.path("outputTokens").asLong())));
                 }
                 JsonNode error = row.get("error");
                 cases.add(new CaseResult(

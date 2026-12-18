@@ -21,6 +21,9 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
     result's metadata under `judge_usage`; `JudgeUsage.of(result)` reads it back. `CodeLlmAsJudge`
     and the code checkers add an LLM extraction call's usage. When any call's usage is unknown the
     result records none, rather than a partial sum.
+  - `FaithfulnessEvaluator`, `ContextRecallEvaluator` and `ContextPrecisionEvaluator` record
+    their calls' usage too, and experiment results keep each score's usage, with
+    `ExperimentResult.judgeUsage()` totalling the run.
   - `FakeJudgeModel.withUsage` scripts usage for offline tests.
 
   Not yet attributed: `JsonMatchEvaluator`'s judge calls, since one call can score several keys,
@@ -35,7 +38,7 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
   1.0. Its prompts are evals4j's own and sit outside the upstream catalog and its checksums; see
   [PARITY.md](PARITY.md). ([#14](https://github.com/dvarahq/evals4j/issues/14))
 
-  The metadata records the number of judge calls; their token usage is not recorded yet.
+  The metadata records the number of judge calls and their token usage.
 
 - `ContextPrecisionEvaluator` and `ContextRecallEvaluator`, two retrieval scores to tune a
   retriever with. Precision has the judge mark each passage useful or not in one call and scores
@@ -60,7 +63,7 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
   - `ExperimentAssert.assertNoRegression`, in `evals4j-junit5`, fails a build when a scorer's average
     drops further than a tolerance against a baseline result file.
 
-  Judge token usage per case is not recorded yet.
+  Each score's judge token usage is kept, when the scorer reports it.
 
 - `BackgroundScorer`, for scoring a sample of live traffic without slowing it down.
   ([#17](https://github.com/dvarahq/evals4j/issues/17))

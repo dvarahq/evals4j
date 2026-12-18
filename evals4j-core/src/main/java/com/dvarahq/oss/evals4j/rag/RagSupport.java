@@ -1,6 +1,8 @@
 package com.dvarahq.oss.evals4j.rag;
 
 import com.dvarahq.oss.evals4j.EvalRequest;
+import com.dvarahq.oss.evals4j.ScorerOutput;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.prompt.PromptTemplate;
 import com.dvarahq.oss.evals4j.prompt.PromptValues;
 
@@ -10,7 +12,9 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** What the RAG evaluators share in reading a request and preparing a prompt. */
 final class RagSupport {
@@ -78,6 +82,18 @@ final class RagSupport {
      * Loads one of evals4j's own RAG prompts. They sit in {@code rag/} rather than {@code prompt/}
      * because they are not upstream text and are not covered by the prompt checksums.
      */
+    /** Records the judge calls' usage on the output; unknown usage records nothing, never zero. */
+    static ScorerOutput withUsage(ScorerOutput output, JudgeUsage usage) {
+        if (usage == null) {
+            return output;
+        }
+        // The RAG evaluators score one key each, so their outputs are always Single.
+        ScorerOutput.Single single = (ScorerOutput.Single) output;
+        Map<String, Object> metadata = new LinkedHashMap<>(single.metadata());
+        metadata.put(JudgeUsage.METADATA_KEY, usage);
+        return new ScorerOutput.Single(single.score(), single.comment(), metadata, single.sourceRunId());
+    }
+
     static String loadPrompt(String name) {
         String path = "/com/dvarahq/oss/evals4j/rag/" + name;
         try (InputStream in = RagSupport.class.getResourceAsStream(path)) {

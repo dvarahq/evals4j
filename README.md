@@ -523,8 +523,8 @@ strings is read as several passages.
 - **Comparisons match cases by id.** A case in only one run, or failed in either, is listed rather
   than compared, so the averages are over the same cases on both sides.
 - **The result file is versioned**, and `readJson` refuses a version it does not know.
-- Each row records the output, every score and comment, and the time taken. Judge token counts are
-  not recorded yet; see [#23](https://github.com/dvarahq/evals4j/issues/23).
+- Each row records the output, every score and comment, each score's judge token usage when the
+  scorer reports it, and the time taken. `result.judgeUsage()` totals the run.
 
 To fail the build on a regression, keep a baseline result file with the code and assert against it:
 
@@ -579,7 +579,8 @@ usage.outputTokens();
 ```
 
 `LlmAsJudge` records its call, and so do the trajectory and code judges built on it. `CodeLlmAsJudge`
-and the code checkers also count an LLM code-extraction call. Usage is never guessed: a provider that
+and the code checkers also count an LLM code-extraction call. The faithfulness and context-recall
+evaluators record both their calls, and context precision its one. Usage is never guessed: a provider that
 reports none, or an evaluation where any one call's usage is unknown, records nothing rather than a
 partial or zero count. `JsonMatchEvaluator`'s judge calls are not attributed to its per-key results,
 since one call can score several keys.
