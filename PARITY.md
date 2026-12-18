@@ -100,6 +100,10 @@ experiments, which have no Java SDK; this is a local, file-based equivalent and 
 LangSmith. It uses only the existing `Evaluator` interface, so every ported evaluator runs in it
 unchanged.
 
+**Background scoring.** `BackgroundScorer` samples live calls and scores them off the request path,
+with a bounded queue and a token budget. OpenEvals leaves online evaluation to LangSmith, which has
+no Java SDK, so there is nothing upstream to match; the evaluators it runs are unchanged.
+
 ### Prompt templating
 
 Upstream prompts are Python `str.format` templates. `PromptTemplate` fills `{name}` placeholders
