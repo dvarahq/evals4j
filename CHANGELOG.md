@@ -3,10 +3,13 @@
 Notable changes per release. Versions are evals4j's own; the OpenEvals version it ports is recorded
 in [PARITY.md](PARITY.md).
 
-## 0.5.0 — unreleased
+## 0.5.0 — 2026-12-18
 
-In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
-[0.4.0](#040--2026-08-04).
+Evals4j's own work again: RAG scorers that check each claim and each retrieved passage, datasets and
+experiments with run-to-run comparison, a background runner for scoring live traffic within a token
+budget, and judge token usage throughout. It is still a port of OpenEvals 0.2.0. Upstream has since
+released 0.2.1 to 0.2.5, which this release does not include; catching up is planned for 0.6.0
+([#29](https://github.com/dvarahq/evals4j/issues/29)), and [PARITY.md](PARITY.md) records the gap.
 
 ### Added
 
@@ -106,8 +109,13 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
   re-check at the reviewed commit, since that is the count that says anything about port work.
 
   The 0.4.0 entry below repeats the same mislabelling and is left standing as the historical record.
-  Neither number changes the conclusion either version drew: every commit in both comparisons is a
-  dependency or lockfile bump.
+
+- Re-checked upstream again before release. It is no longer only dependency bumps: OpenEvals has
+  released 0.2.1 to 0.2.5, with prompt wording, JSON-match, trajectory and simulation changes and a
+  new graph module. PARITY.md now says so, and the port work is
+  [#29](https://github.com/dvarahq/evals4j/issues/29).
+- `RagEvaluatorsIT` checks the faithfulness, context-precision and context-recall prompts against a
+  real model under `-Pit`, since they are evals4j's own and have no upstream tests behind them.
 
 ## 0.4.0 — 2026-08-04
 

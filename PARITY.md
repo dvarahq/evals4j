@@ -135,12 +135,23 @@ Two comparisons are in play here and they are easy to conflate, so both are spel
 itself **63 commits past that tag**. So a count measured from the tag will always run ~63 ahead of
 one measured from the reviewed commit, and only the latter says anything about outstanding port work.
 
-Re-checked while preparing evals4j 0.5.0: upstream `main` is **2 commits past `43fd6af`** (65 past
-the tag). Those two are a dependabot `nltk` bump and its merge, touching `python/uv.lock` alone; the
-comparison from the tag touches only `js/package.json`, `js/yarn.lock`, `python/pyproject.toml` and
-`python/uv.lock`. Dependency bumps and lockfile syncs either way — there is no port work outstanding.
+Re-checked on 2026-12-18, releasing evals4j 0.5.0: **upstream has moved, and evals4j has not caught
+up.** OpenEvals has released Python 0.2.1 to 0.2.5, and `main` (`3bac6a5`) is **140 commits past
+`43fd6af`**. Besides dependency bumps, the changes include:
+
+- prompt wording in `perceived_error`, `hallucination`, `toxicity` and `pii_leakage`, which now say
+  what `true` means;
+- JSON-match fixes for superset matching with empty outputs and for `same_elements` records;
+- trajectory fixes, including override fields that must exist and the argument order passed to
+  tool-args matchers;
+- few-shot examples keeping attachment blocks, and simulations dropping content blocks Chat
+  Completions rejects;
+- a `structured_output_kwargs` judge option, and a new experimental, Python-only graph module.
+
+evals4j 0.5.0 still matches 0.2.0 at `43fd6af`. `PromptParityTest` checks against that commit's
+checksums, so it passes and cannot see this drift. Porting the changes is
+[#29](https://github.com/dvarahq/evals4j/issues/29), planned for 0.6.0.
 
 To re-check again, use
 [the comparison against the reviewed commit](https://github.com/langchain-ai/openevals/compare/43fd6af...main),
-not the one against the tag, and look at whether it still lists only those lockfile and manifest
-files; the prompt checksum test is what will notice if the catalog diverges.
+not the one against the tag.
