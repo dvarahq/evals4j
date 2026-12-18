@@ -41,7 +41,7 @@ Requires **Java 17+**. Add the BOM, then whichever modules you need.
     <dependency>
       <groupId>com.dvarahq.oss</groupId>
       <artifactId>evals4j-bom</artifactId>
-      <version>0.4.0</version>
+      <version>0.5.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -609,6 +609,10 @@ it needs the Central and GPG secrets set on the repository.
 
 Documented in [PARITY.md](PARITY.md), including where a bug in upstream was fixed rather than
 reproduced.
+
+evals4j 0.5.0 ports OpenEvals 0.2.0. Upstream's 0.2.1 to 0.2.5, which change four prompts and fix
+some JSON-match and trajectory edge cases, are not included yet; catching up is
+[#29](https://github.com/dvarahq/evals4j/issues/29).
 
 ## License
 

@@ -2,7 +2,7 @@
 
 A Java port of LangChain's [OpenEvals](https://github.com/langchain-ai/openevals) (MIT, reviewed at
 commit `43fd6af`, v0.2.0) for **Spring AI** and **LangChain4j**. Published to Maven Central under
-`com.dvarahq.oss`; `0.4.0` is live.
+`com.dvarahq.oss`; `0.5.0` is live.
 
 ## Layout
 
@@ -53,7 +53,7 @@ This is a port, and the value is in matching upstream, not in improving on it.
 Tag and push.
 
 ```bash
-git tag v0.4.0 && git push origin v0.4.0
+git tag v0.5.0 && git push origin v0.5.0
 ```
 
 Auto-publish is on, so a tag goes live on Central without a portal visit. **A published version is
@@ -61,7 +61,7 @@ permanent** — Central cannot replace or withdraw one. The safety net is the dr
 signs everything without uploading:
 
 ```bash
-gh workflow run release.yml -f version=0.4.0 -f dryRun=true
+gh workflow run release.yml -f version=0.5.0 -f dryRun=true
 ```
 
 Two traps that cost real time during 0.1.0, both fixed but worth not re-introducing:
