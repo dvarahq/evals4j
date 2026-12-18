@@ -1,5 +1,6 @@
 package com.dvarahq.oss.evals4j.rag;
 
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.EvalRequest;
 import com.dvarahq.oss.evals4j.internal.Json;
 import com.dvarahq.oss.evals4j.prompt.PromptTemplate;
@@ -196,5 +197,26 @@ class ContextPrecisionEvaluatorTest {
     void itsPromptUsesOnlyTheVariablesItSupplies() {
         assertThat(PromptTemplate.variablesOf(ContextPrecisionEvaluator.PROMPT))
                 .containsExactlyInAnyOrder("inputs", "reference", "context");
+    }
+
+    @Test
+    void recordsTheJudgeCallsUsage() {
+        ContextPrecisionEvaluator evaluator = ContextPrecisionEvaluator.builder()
+                .model(FakeJudgeModel.returning(useful(true, false, true, false)).withUsage(100, 20))
+                .build();
+
+        assertThat(JudgeUsage.of(evaluator.evaluate(request(FOUR)))).isEqualTo(new JudgeUsage(100, 20));
+        assertThat(JudgeUsage.of(evaluator.evaluateAsync(request(FOUR)).join()))
+                .isEqualTo(new JudgeUsage(100, 20));
+    }
+
+    @Test
+    void noPassagesMakesNoCallAndRecordsNoUsage() {
+        EvaluatorResult result = ContextPrecisionEvaluator.builder()
+                .model(FakeJudgeModel.returning(useful()).withUsage(100, 20))
+                .build()
+                .evaluate(request(List.of()));
+
+        assertThat(result.metadata()).doesNotContainKey(JudgeUsage.METADATA_KEY);
     }
 }

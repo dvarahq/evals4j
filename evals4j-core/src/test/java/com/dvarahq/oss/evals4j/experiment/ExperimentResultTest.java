@@ -1,5 +1,6 @@
 package com.dvarahq.oss.evals4j.experiment;
 
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.experiment.ExperimentResult.CaseResult;
 import com.dvarahq.oss.evals4j.experiment.ExperimentResult.ScoreEntry;
 import com.dvarahq.oss.evals4j.result.Score;
@@ -132,5 +133,22 @@ class ExperimentResultTest {
         new ExperimentResult("x", STARTED, List.of(new CaseResult("a", opaque, List.of(), null, 0))).writeJson(file);
 
         assertThat(ExperimentResult.readJson(file).cases().get(0).output()).isEqualTo("opaque answer");
+    }
+
+    @Test
+    void roundTripsJudgeUsage() {
+        ExperimentResult withUsage = new ExperimentResult("v3", STARTED, List.of(
+                new CaseResult("a", "Paris",
+                        List.of(new ScoreEntry("conciseness", Score.of(true), "fine", new JudgeUsage(100, 20)),
+                                new ScoreEntry("exact_match", Score.of(true), null)),
+                        null, 50)));
+        Path file = directory.resolve("v3.json");
+        withUsage.writeJson(file);
+
+        ExperimentResult read = ExperimentResult.readJson(file);
+
+        assertThat(read.cases().get(0).score("conciseness").usage()).isEqualTo(new JudgeUsage(100, 20));
+        assertThat(read.cases().get(0).score("exact_match").usage()).isNull();
+        assertThat(read.judgeUsage()).isEqualTo(new JudgeUsage(100, 20));
     }
 }

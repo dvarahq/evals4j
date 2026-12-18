@@ -1,5 +1,6 @@
 package com.dvarahq.oss.evals4j.rag;
 
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.EvalRequest;
 import com.dvarahq.oss.evals4j.internal.Json;
 import com.dvarahq.oss.evals4j.result.EvaluatorResult;
@@ -133,5 +134,16 @@ class ContextRecallEvaluatorTest {
                 .evaluate(request());
 
         assertThat(result.metadata()).containsEntry("claims_checked", 1).containsEntry("claims_unchecked", 2);
+    }
+
+    @Test
+    void recordsBothJudgeCallsUsage() {
+        FakeJudgeModel model = FakeJudgeModel.returning(
+                        claims("Finished in 1889."), verdicts("supported"))
+                .withUsage(100, 20);
+
+        EvaluatorResult result = ContextRecallEvaluator.builder().model(model).build().evaluate(request());
+
+        assertThat(JudgeUsage.of(result)).isEqualTo(new JudgeUsage(200, 40));
     }
 }
