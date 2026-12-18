@@ -93,6 +93,13 @@ ranks. Recall runs faithfulness's claim check on the reference answer instead of
 output, reusing its two prompts. Precision's prompt, `CONTEXT_PRECISION_PROMPT`, is evals4j's own
 and sits beside the others in `rag/`, outside `Prompts` and the checksums.
 
+**Datasets and experiments** (`experiment` package; `ExperimentAssert` in `evals4j-junit5`). Load a
+dataset from JSON Lines or CSV, run an application over it with any evaluators, save the result, and
+compare two runs case by case. OpenEvals leaves this to LangSmith's `evaluate()` and its hosted
+experiments, which have no Java SDK; this is a local, file-based equivalent and does not talk to
+LangSmith. It uses only the existing `Evaluator` interface, so every ported evaluator runs in it
+unchanged.
+
 ### Prompt templating
 
 Upstream prompts are Python `str.format` templates. `PromptTemplate` fills `{name}` placeholders
