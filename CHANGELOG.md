@@ -37,6 +37,13 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
 
   The metadata records the number of judge calls; their token usage is not recorded yet.
 
+- `ContextPrecisionEvaluator` and `ContextRecallEvaluator`, two retrieval scores to tune a
+  retriever with. Precision has the judge mark each passage useful or not in one call and scores
+  average precision over the useful ranks, so ranking a useful passage first counts for more; a
+  reference answer is optional. Recall runs `FaithfulnessEvaluator`'s claim check on the reference
+  answer and scores the share the passages cover; it fails without a reference answer. Both put a
+  verdict per passage or claim in the metadata. ([#15](https://github.com/dvarahq/evals4j/issues/15))
+
 ### Changed
 
 - `EvalReport.readJson` now reads the `schema` field it has written since 0.4.0, and treats a

@@ -1,0 +1,25 @@
+You are an expert data labeler judging whether each retrieved passage is useful for answering a question.
+
+<Instruction>
+For each numbered passage, decide whether it is useful: whether it contains information that helps answer the question. When a reference answer is given, a passage is useful if it supports any part of that answer.
+
+Return exactly one verdict for every passage, with the passage's number. Explain your reasoning before giving the verdict.
+</Instruction>
+
+<Reminder>
+- Judge each passage on its own merits. Its position in the list and the other passages do not matter.
+- A passage that is on the topic but does not help answer the question is not useful.
+- A passage that helps answer only part of the question is useful.
+</Reminder>
+
+<question>
+{inputs}
+</question>
+
+<reference_answer>
+{reference}
+</reference_answer>
+
+<passages>
+{context}
+</passages>
