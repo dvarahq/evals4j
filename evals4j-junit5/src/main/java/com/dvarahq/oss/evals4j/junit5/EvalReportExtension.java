@@ -59,10 +59,8 @@ import java.util.Map;
  * report shows movement rather than a single snapshot; delete it and the next run simply starts over.
  * Set {@value #MAX_DROP_PROPERTY} to fail the run when a key falls further than you will tolerate.
  *
- * <p>That gate runs when the whole run ends, which needs <strong>JUnit 5.13 or newer</strong> — that
- * is the version in which Jupiter began closing {@link AutoCloseable} values left in its store. On an
- * older Jupiter, or with {@code junit.jupiter.extensions.store.close.autocloseable.enabled=false},
- * the report is still written and the change column still appears; only the gate goes quiet.
+ * <p>That gate runs once, when the whole run ends, on any Jupiter 5 or 6 and whatever
+ * {@code junit.jupiter.extensions.store.close.autocloseable.enabled} is set to.
  *
  * <p><strong>Automatic registration.</strong> This extension is declared in {@code META-INF/services},
  * so a build that sets {@code junit.jupiter.extensions.autodetection.enabled=true} gets it on every
@@ -104,9 +102,18 @@ public final class EvalReportExtension
      * <p>Closing it runs the regression gate. That happens when the run ends rather than in
      * {@code afterAll}, because a key scored by two classes is only complete once both have run —
      * gating per class would fail on a partial mean.
+     *
+     * <p>It implements both close interfaces so the gate fires on every Jupiter 5 and 6, whatever
+     * {@code junit.jupiter.extensions.store.close.autocloseable.enabled} says. Jupiter before 5.13
+     * closes only a {@code CloseableResource}; from 5.13 an {@code AutoCloseable} is closed while that
+     * setting is on, and a {@code CloseableResource} otherwise. The two branches exclude each other, so
+     * {@code close()} runs exactly once, and a value that is also {@code AutoCloseable} draws no
+     * deprecation warning. If a Jupiter ever removes {@code CloseableResource}, this record stops
+     * loading; drop it then and require that version.
      */
+    @SuppressWarnings("deprecation")
     private record Run(EvalReport report, Map<String, EvalReport.KeySummary> baseline)
-            implements AutoCloseable {
+            implements AutoCloseable, ExtensionContext.Store.CloseableResource {
 
         @Override
         public void close() {

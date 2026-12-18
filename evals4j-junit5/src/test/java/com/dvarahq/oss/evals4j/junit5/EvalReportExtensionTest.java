@@ -128,6 +128,24 @@ class EvalReportExtensionTest {
     }
 
     @Test
+    void theGateStillFiresWhenJupiterIsNotClosingAutoCloseables(@TempDir Path directory)
+            throws Exception {
+        // The same path an older Jupiter takes: before 5.13 only CloseableResource was ever closed.
+        System.setProperty(
+                EvalReportExtension.REPORT_PATH_PROPERTY, directory.resolve("evals.md").toString());
+        System.setProperty(EvalReportExtension.MAX_DROP_PROPERTY, "0.1");
+        givenPreviousRun(directory.resolve("evals.json"), ExactMatch.FEEDBACK_KEY, 1.0, 1);
+
+        EngineTestKit.engine("junit-jupiter")
+                .configurationParameter(
+                        "junit.jupiter.extensions.store.close.autocloseable.enabled", "false")
+                .selectors(selectClass(MismatchSuite.class))
+                .execute()
+                .containerEvents()
+                .assertStatistics(stats -> stats.failed(1));
+    }
+
+    @Test
     void theGateWaitsForBothClassesBeforeJudgingTheMean(@TempDir Path directory)
             throws Exception {
         System.setProperty(
