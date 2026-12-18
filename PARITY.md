@@ -85,6 +85,14 @@ exposed through `Prompts`, and are not in the checksum manifest: `Prompts` stays
 upstream prompts, so `PromptParityTest` still means what it says.
 `RAG_GROUNDEDNESS_PROMPT` is unchanged and remains the closest upstream equivalent.
 
+**`ContextPrecisionEvaluator`** and **`ContextRecallEvaluator`** (`rag` package, feedback keys
+`context_precision` and `context_recall`). Two retrieval scores where upstream's
+`RAG_RETRIEVAL_RELEVANCE_PROMPT` gives one verdict for the passages as a whole. Precision has the
+judge mark each passage useful or not in one call, and scores average precision over the useful
+ranks. Recall runs faithfulness's claim check on the reference answer instead of the system's
+output, reusing its two prompts. Precision's prompt, `CONTEXT_PRECISION_PROMPT`, is evals4j's own
+and sits beside the others in `rag/`, outside `Prompts` and the checksums.
+
 ### Prompt templating
 
 Upstream prompts are Python `str.format` templates. `PromptTemplate` fills `{name}` placeholders

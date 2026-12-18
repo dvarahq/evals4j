@@ -187,6 +187,8 @@ and trajectory prompts take a whole message list as `outputs`.
 | groundedness | answer vs. retrieved context | no |
 | faithfulness | each claim in the answer vs. retrieved context | no |
 | retrieval relevance | retrieved context vs. question | no |
+| context precision | each passage vs. question, weighted by rank | optional |
+| context recall | retrieved context vs. each claim in the expected answer | yes |
 
 Groundedness gives one verdict for the whole answer. `FaithfulnessEvaluator` splits the answer into
 claims and checks each one, so one wrong sentence in a long answer costs a fraction of the score
@@ -207,8 +209,28 @@ result.metadata().get("claims");           // each claim, its verdict and the de
 ```
 
 It makes two judge calls whatever the answer's length, and checks at most 30 claims
-(`.maxClaims(n)` to change). An answer that asserts nothing, such as "I don't know", scores 1.0. It
-is evals4j's own addition, with its own prompts, and not part of the upstream catalog.
+(`.maxClaims(n)` to change). An answer that asserts nothing, such as "I don't know", scores 1.0.
+
+To tune the retriever rather than the generator, score the passages themselves.
+`ContextPrecisionEvaluator` asks whether the useful passages were ranked first: one judge call marks
+each passage useful or not, and the score is average precision, so a useful passage at rank 1 counts
+for more than one at rank 10. `ContextRecallEvaluator` asks whether the passages hold everything the
+expected answer needs: it runs the faithfulness check on `referenceOutputs` instead of the system's
+output, and fails without one. Pass the passages in rank order.
+
+```java
+EvalRequest request = EvalRequest.builder()
+        .inputs(question)
+        .referenceOutputs(expectedAnswer)          // required for recall, optional for precision
+        .variable("context", retrievedPassages)    // best first
+        .build();
+
+ContextPrecisionEvaluator.builder().model(judgeModel).build().evaluate(request);
+ContextRecallEvaluator.builder().model(judgeModel).build().evaluate(request);
+```
+
+These three are evals4j's own additions, with their own prompts, and not part of the upstream
+catalog.
 
 ### Multimodal
 

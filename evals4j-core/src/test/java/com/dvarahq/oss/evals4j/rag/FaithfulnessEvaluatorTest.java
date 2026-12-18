@@ -324,9 +324,9 @@ class FaithfulnessEvaluatorTest {
     void itsPromptsUseOnlyTheVariablesItSupplies() {
         // These are evals4j's own prompts, outside the upstream catalog and its checksums; this is
         // what stops a placeholder edit from failing only at evaluation time.
-        assertThat(PromptTemplate.variablesOf(FaithfulnessEvaluator.CLAIMS_PROMPT))
+        assertThat(PromptTemplate.variablesOf(ClaimCheck.CLAIMS_PROMPT))
                 .containsExactlyInAnyOrder("inputs", "outputs");
-        assertThat(PromptTemplate.variablesOf(FaithfulnessEvaluator.VERDICTS_PROMPT))
+        assertThat(PromptTemplate.variablesOf(ClaimCheck.VERDICTS_PROMPT))
                 .containsExactlyInAnyOrder("context", "claims");
     }
 }
