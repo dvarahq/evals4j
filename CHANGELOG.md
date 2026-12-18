@@ -26,6 +26,17 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
   Not yet attributed: `JsonMatchEvaluator`'s judge calls, since one call can score several keys,
   and `SimulatedUser`, which is not an evaluator.
 
+- `FaithfulnessEvaluator`, a claim-level faithfulness score for RAG answers. The judge splits the
+  answer into standalone claims, then checks them all against the numbered context passages, and
+  the score is the share the context supports. Each claim's verdict (`supported`, `contradicted` or
+  `not_mentioned`) and the passage that decided it are in the metadata, and contradictions are
+  counted on their own so a test can fail on any. Two judge calls per evaluation, whatever the
+  answer's length; at most 30 claims are checked by default. An answer that asserts nothing scores
+  1.0. Its prompts are evals4j's own and sit outside the upstream catalog and its checksums; see
+  [PARITY.md](PARITY.md). ([#14](https://github.com/dvarahq/evals4j/issues/14))
+
+  The metadata records the number of judge calls; their token usage is not recorded yet.
+
 ### Changed
 
 - `EvalReport.readJson` now reads the `schema` field it has written since 0.4.0, and treats a
