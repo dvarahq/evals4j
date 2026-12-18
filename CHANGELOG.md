@@ -16,6 +16,15 @@ In progress. `main` builds as `0.5.0-SNAPSHOT`; the version on Maven Central is
   file with no `schema` field is read as version 1. Every file 0.4.0 wrote reads exactly as before.
   ([#4](https://github.com/dvarahq/evals4j/issues/4))
 
+### Fixed
+
+- The `evals4j.report.maxDrop` gate now fires on any Jupiter 5 or 6. In 0.4.0 it needed JUnit 5.13
+  or newer with `junit.jupiter.extensions.store.close.autocloseable.enabled` left on, and otherwise
+  went quiet with no warning. The run's state now implements Jupiter's older `CloseableResource` as
+  well as `AutoCloseable`; Jupiter closes it through exactly one of the two, so the gate still runs
+  once. Verified against JUnit 5.12.2, 5.14.0 and 6.0.3.
+  ([#6](https://github.com/dvarahq/evals4j/issues/6))
+
 ### Documentation
 
 - Corrected the upstream re-check in [PARITY.md](PARITY.md). It read "upstream `main` is 65 commits
