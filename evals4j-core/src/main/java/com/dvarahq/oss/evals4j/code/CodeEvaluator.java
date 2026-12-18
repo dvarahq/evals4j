@@ -4,12 +4,14 @@ import com.dvarahq.oss.evals4j.EvalRequest;
 import com.dvarahq.oss.evals4j.Evaluator;
 import com.dvarahq.oss.evals4j.ScorerOutput;
 import com.dvarahq.oss.evals4j.ScorerRunner;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 import com.dvarahq.oss.evals4j.result.EvaluatorResult;
 import com.dvarahq.oss.evals4j.result.Score;
 import com.dvarahq.oss.evals4j.spi.EvalTracer;
 
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.function.Function;
 
 /**
@@ -59,11 +61,26 @@ public final class CodeEvaluator implements Evaluator {
     }
 
     private ScorerOutput score(EvalRequest request) {
-        String code = extractor.extract(request.outputs());
-        if (code == null) {
-            return extractionFailed();
+        CodeExtractor.Extraction extraction = extractor.extractWithUsage(request.outputs());
+        ScorerOutput output = extraction.code() == null ? extractionFailed() : checker.apply(extraction.code());
+        // The checker itself calls no judge, so an LLM extraction is the evaluation's whole token cost.
+        return extraction.usage() == null ? output : withUsage(output, extraction.usage());
+    }
+
+    private static ScorerOutput withUsage(ScorerOutput output, JudgeUsage usage) {
+        if (output instanceof ScorerOutput.Single single) {
+            return withUsage(single, usage);
         }
-        return checker.apply(code);
+        Map<String, List<ScorerOutput.Single>> byKey = new LinkedHashMap<>();
+        ((ScorerOutput.Keyed) output).byKey().forEach((key, singles) ->
+                byKey.put(key, singles.stream().map(single -> withUsage(single, usage)).toList()));
+        return new ScorerOutput.Keyed(byKey);
+    }
+
+    private static ScorerOutput.Single withUsage(ScorerOutput.Single single, JudgeUsage usage) {
+        Map<String, Object> metadata = new LinkedHashMap<>(single.metadata());
+        metadata.put(JudgeUsage.METADATA_KEY, usage);
+        return new ScorerOutput.Single(single.score(), single.comment(), metadata, single.sourceRunId());
     }
 
     static ScorerOutput.Single extractionFailed() {

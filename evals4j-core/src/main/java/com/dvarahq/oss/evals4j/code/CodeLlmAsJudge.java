@@ -12,8 +12,11 @@ import com.dvarahq.oss.evals4j.prompt.Prompts;
 import com.dvarahq.oss.evals4j.result.EvaluatorResult;
 import com.dvarahq.oss.evals4j.spi.EvalTracer;
 import com.dvarahq.oss.evals4j.spi.JudgeModel;
+import com.dvarahq.oss.evals4j.spi.JudgeUsage;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -69,12 +72,14 @@ public final class CodeLlmAsJudge implements Evaluator {
 
     @Override
     public List<EvaluatorResult> evaluateAll(EvalRequest request) {
-        String code = extractor.extract(request.outputs());
-        if (code == null) {
-            return ScorerRunner.toResults(feedbackKey, CodeEvaluator.extractionFailed());
+        CodeExtractor.Extraction extraction = extractor.extractWithUsage(request.outputs());
+        if (extraction.code() == null) {
+            return withExtractionUsage(
+                    ScorerRunner.toResults(feedbackKey, CodeEvaluator.extractionFailed()), extraction);
         }
         // The judge grades the extracted code; `inputs` still carries the original request.
-        return judge.evaluateAll(request.toBuilder().outputs(code).build());
+        return withExtractionUsage(
+                judge.evaluateAll(request.toBuilder().outputs(extraction.code()).build()), extraction);
     }
 
     @Override
@@ -84,11 +89,38 @@ public final class CodeLlmAsJudge implements Evaluator {
         // Both stages are captured so an open EvalScope survives the hand-off to the pool: the judge
         // runs inside thenCompose, which is off the caller's thread.
         return CompletableFuture.supplyAsync(
-                        EvalScope.capturing(() -> extractor.extract(request.outputs())))
-                .thenCompose(EvalScope.capturing(code -> code == null
-                        ? CompletableFuture.completedFuture(
-                                ScorerRunner.toResults(feedbackKey, CodeEvaluator.extractionFailed()))
-                        : judge.evaluateAllAsync(request.toBuilder().outputs(code).build())));
+                        EvalScope.capturing(() -> extractor.extractWithUsage(request.outputs())))
+                .thenCompose(EvalScope.capturing(extraction -> (extraction.code() == null
+                                ? CompletableFuture.completedFuture(
+                                        ScorerRunner.toResults(feedbackKey, CodeEvaluator.extractionFailed()))
+                                : judge.evaluateAllAsync(request.toBuilder().outputs(extraction.code()).build()))
+                        .thenApply(results -> withExtractionUsage(results, extraction))));
+    }
+
+    /**
+     * Adds the extraction call's usage to the judge's, so the result reports everything the
+     * evaluation cost. When either is unknown the total is too, and the result records none.
+     */
+    private static List<EvaluatorResult> withExtractionUsage(
+            List<EvaluatorResult> results, CodeExtractor.Extraction extraction) {
+        if (!extraction.calledJudge()) {
+            return results;
+        }
+        List<EvaluatorResult> withUsage = new ArrayList<>(results.size());
+        for (EvaluatorResult result : results) {
+            JudgeUsage total = extraction.code() == null
+                    ? extraction.usage()
+                    : JudgeUsage.sum(Arrays.asList(extraction.usage(), JudgeUsage.of(result)));
+            Map<String, Object> metadata = new LinkedHashMap<>(result.metadata());
+            if (total == null) {
+                metadata.remove(JudgeUsage.METADATA_KEY);
+            } else {
+                metadata.put(JudgeUsage.METADATA_KEY, total);
+            }
+            withUsage.add(new EvaluatorResult(
+                    result.key(), result.score(), result.comment(), metadata, result.sourceRunId()));
+        }
+        return List.copyOf(withUsage);
     }
 
     /** The key the score is recorded under. */
