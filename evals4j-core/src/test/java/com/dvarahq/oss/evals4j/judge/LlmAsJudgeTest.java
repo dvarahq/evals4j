@@ -247,6 +247,43 @@ class LlmAsJudgeTest {
     }
 
     @Test
+    void appendsFewShotExamplesAsATextBlockAfterAttachments() {
+        // OpenEvals 0.2.x: an attachment prompt keeps its blocks and gets the examples as one more.
+        FakeJudgeModel model = FakeJudgeModel.scoring(false, "clean");
+
+        LlmAsJudge.builder()
+                .prompt(Prompts.EXPLICIT_CONTENT_PROMPT)
+                .model(model)
+                .fewShotExample(FewShotExample.of("q1", "a1", true, null))
+                .build()
+                .evaluate(EvalRequest.builder()
+                        .inputs("describe this")
+                        .outputs("a cat")
+                        .attachment(Attachment.ofUrl("https://example.com/cat.png"))
+                        .build());
+
+        List<?> blocks = (List<?>) model.lastPrompt().get(0).content();
+        assertThat(blocks).hasSize(4);
+        assertThat(((Map<?, ?>) blocks.get(1)).get("type")).isEqualTo("image_url");
+        Map<?, ?> examples = (Map<?, ?>) blocks.get(3);
+        assertThat(examples.get("type")).isEqualTo("text");
+        assertThat((String) examples.get("text"))
+                .startsWith("<example>\n<input>q1</input>\n<output>a1</output>");
+    }
+
+    @Test
+    void tellsTheJudgeWhatTrueMeansForABooleanScore() {
+        FakeJudgeModel model = FakeJudgeModel.scoring(true, "ok");
+        LlmAsJudge.builder().prompt("{outputs}").model(model).build().evaluate(EvalRequest.ofOutputs("x"));
+
+        // Upstream's wording since 0.2.3, so a yes/no prompt is not read with its polarity flipped.
+        assertThat(model.lastSchema().path("properties").path("score").path("description").asText())
+                .isEqualTo("A score that is true if criteria in the prompt are met, and false otherwise. If the"
+                        + " prompt asks a yes/no question, true means yes and false means no. If the prompt says"
+                        + " what true means, follow the prompt.");
+    }
+
+    @Test
     void usesAProgrammaticPromptVerbatim() {
         FakeJudgeModel model = FakeJudgeModel.scoring(true, "ok");
         LlmAsJudge.builder()

@@ -1,17 +1,18 @@
 # Parity with OpenEvals
 
 evals4j is a Java port of [OpenEvals](https://github.com/langchain-ai/openevals), reviewed at
-commit `43fd6af` (v0.2.0). This file records what maps to what, and every place the port behaves
+commit `3bac6a5` (Python 0.2.5). This file records what maps to what, and every place the port behaves
 differently.
 
 ## How parity is enforced
 
 Behaviour is pinned to upstream's own test fixtures rather than to a reading of its source:
 
-- `TrajectoryMatchParityTest` — 24 cases transcribed from
-  `python/tests/trajectory/test_trajectory.py`, including the full mode × tool-args matrix.
-- `JsonMatchParityTest` — 21 cases from `python/tests/test_json.py`, covering both levels of list
-  aggregation.
+- `TrajectoryMatchParityTest` — 29 cases transcribed from
+  `python/tests/trajectory/test_trajectory.py` and `test_trajectory_matcher_arg_order.py`, including
+  the full mode × tool-args matrix.
+- `JsonMatchParityTest` — 27 cases from `python/tests/test_json.py`, covering both levels of list
+  aggregation and the empty-record and reordering fixes.
 - `PromptParityTest` — SHA-256 of all 33 prompts, computed from the upstream Python sources at the
   commit above. Any edit to a prompt resource fails the build.
 
@@ -41,9 +42,10 @@ Feedback keys are unchanged: `exact_match`, `levenshtein_distance`, `embedding_s
 
 ## Intentional differences
 
-### Two upstream bugs are fixed, not reproduced
+### Upstream bugs fixed, not reproduced
 
-**Uninitialized index in `superset` list mode.** In `json/match.py`, the `superset` branch of
+**Uninitialized index in `superset` list mode.** *Fixed upstream in 0.2.1 (#216), so evals4j and
+OpenEvals now agree; kept here as the record of why evals4j differed until then.* In `json/match.py`, the `superset` branch of
 `_prepare_parameters` never initializes `best_match_idx` before its inner loop, unlike the
 `same_elements`/`subset` branch which sets it to `None`. As a result the `if best_match_idx is not
 None` guard reads a stale value from the previous iteration, its "there were extra reference items"
@@ -51,8 +53,9 @@ fallback is unreachable, and an empty `outputs` list raises `NameError`. evals4j
 index per iteration, which makes the fallback reachable: a reference element with no output to pair
 with is recorded and scores 0.
 
-*Effect:* differs from upstream only when the output list is shorter than the reference list under
-`SUPERSET`, where upstream crashes or mispairs and evals4j scores the unmatched reference 0.
+*Effect, up to OpenEvals 0.2.0:* differed from upstream only when the output list was shorter than
+the reference list under `SUPERSET`, where upstream crashed or mispaired and evals4j scored the
+unmatched reference 0.
 
 **Missing zero-fill in the async JSON-match path.** Upstream's synchronous non-LLM branch fills
 missing list indices with 0, and its async twin omits that block, so the same input scores
@@ -127,31 +130,50 @@ complete structured response.
 
 ## Version
 
-Ported from OpenEvals `0.2.0` (commit `43fd6af`). **That version number is upstream's, not
-evals4j's** — the two happen to share it, which is easy to misread in release notes.
+Ported from OpenEvals Python `0.2.5`, reviewed at commit `3bac6a5` (upstream `main` on 2026-12-18).
+**Those version numbers are upstream's, not evals4j's**, which is easy to misread in release notes.
 
-Two comparisons are in play here and they are easy to conflate, so both are spelled out. The
-`openevals==0.2.0` tag is `cf22d62` (April 2026); `43fd6af`, the commit this port was reviewed at, is
-itself **63 commits past that tag**. So a count measured from the tag will always run ~63 ahead of
-one measured from the reviewed commit, and only the latter says anything about outstanding port work.
+Up to evals4j 0.5.0 the port matched OpenEvals `0.2.0` at commit `43fd6af`. Upstream's `openevals==0.2.0`
+tag is `cf22d62` (April 2026), and `43fd6af` was itself 63 commits past that tag, so counts measured
+from the tag and from the reviewed commit differ; only the latter says anything about port work.
 
-Re-checked on 2026-12-18, releasing evals4j 0.5.0: **upstream has moved, and evals4j has not caught
-up.** OpenEvals has released Python 0.2.1 to 0.2.5, and `main` (`3bac6a5`) is **140 commits past
-`43fd6af`**. Besides dependency bumps, the changes include:
+### Ported from 0.2.1 to 0.2.5
 
-- prompt wording in `perceived_error`, `hallucination`, `toxicity` and `pii_leakage`, which now say
-  what `true` means;
-- JSON-match fixes for superset matching with empty outputs and for `same_elements` records;
-- trajectory fixes, including override fields that must exist and the argument order passed to
-  tool-args matchers;
-- few-shot examples keeping attachment blocks, and simulations dropping content blocks Chat
-  Completions rejects;
-- a `structured_output_kwargs` judge option, and a new experimental, Python-only graph module.
+Caught up in [#29](https://github.com/dvarahq/evals4j/issues/29):
 
-evals4j 0.5.0 still matches 0.2.0 at `43fd6af`. `PromptParityTest` checks against that commit's
-checksums, so it passes and cannot see this drift. Porting the changes is
-[#29](https://github.com/dvarahq/evals4j/issues/29), planned for 0.6.0.
+- **Prompts.** `PERCEIVED_ERROR_PROMPT`, `HALLUCINATION_PROMPT`, `TOXICITY_PROMPT` and
+  `PII_LEAKAGE_PROMPT` now say what `true` means. Copied byte for byte and re-pinned in
+  `prompt-checksums.txt`; the catalog is still 33 prompts.
+- **Boolean score description.** The schema now tells the judge that `true` means yes for a yes/no
+  question, and to follow the prompt when it says what `true` means.
+- **Few-shot examples with attachments.** Appended as one more text block after the attachments.
+  evals4j used to refuse this combination.
+- **JSON match.** An empty `{}` record left without a partner now scores 0 in every list mode
+  instead of vanishing, under upstream's `__openevals_empty_record` key. `SAME_ELEMENTS` looks for a
+  full exact pairing before pairing greedily, so reordered records match. evals4j had both bugs.
+- **Trajectory match.** A key-based override fails when a path is missing from either call, and
+  custom tool-args matchers always get the model's arguments first, in subset and unordered modes
+  too. evals4j had both bugs.
+- **Simulation.** Content blocks Chat Completions rejects, such as a Responses API model's
+  `reasoning`, are dropped from the trajectory.
 
-To re-check again, use
-[the comparison against the reviewed commit](https://github.com/langchain-ai/openevals/compare/43fd6af...main),
-not the one against the tag.
+Upstream's new fixtures for each fix are in the parity tests.
+
+### Not ported, and why
+
+- **`structured_output_kwargs`** on `create_llm_as_judge`. It passes options to LangChain's
+  `with_structured_output`, chiefly `{"method": "json_schema"}` to force provider-native structured
+  output. The adapters' `StructuredOutputMode.NATIVE` already does that, so there is nothing to add.
+- **`system` on the trajectory LLM judge.** Added upstream in 0.2.1; `TrajectoryLlmAsJudge.Builder`
+  has had `system(...)` since its first release.
+- **The graph module** (`openevals.graph`). New, marked experimental, built on LangChain's decision
+  models and LangSmith tracing, and shipped in Python only: upstream removed it from JavaScript
+  "until Python settles". Left out until it stabilizes; porting it would be a feature decision, not
+  catch-up.
+
+### Re-checking
+
+`PromptParityTest` checks the resources against the checksums pinned for the reviewed commit, so it
+cannot notice upstream moving on. Re-check by hand before each release with
+[the comparison against the reviewed commit](https://github.com/langchain-ai/openevals/compare/3bac6a5...main),
+and read every change under `python/openevals/` other than dependency bumps.

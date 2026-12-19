@@ -75,9 +75,9 @@ public final class TrajectoryMatchEvaluator implements Evaluator {
 
         boolean matched = switch (matchMode) {
             case STRICT -> strictMatch(outputs, reference);
-            case UNORDERED -> isSuperset(outputs, reference) && isSuperset(reference, outputs);
-            case SUBSET -> isSuperset(reference, outputs);
-            case SUPERSET -> isSuperset(outputs, reference);
+            case UNORDERED -> isSuperset(outputs, reference, false) && isSuperset(reference, outputs, true);
+            case SUBSET -> isSuperset(reference, outputs, true);
+            case SUPERSET -> isSuperset(outputs, reference, false);
         };
         return ScorerOutput.of(matched);
     }
@@ -94,8 +94,13 @@ public final class TrajectoryMatchEvaluator implements Evaluator {
      * output call with the same name and matching arguments. This is not maximum bipartite matching,
      * and on adversarial inputs a maximum matching could succeed where this fails — the greedy
      * behaviour is reproduced on purpose so scores agree with OpenEvals.
+     *
+     * <p>{@code swapped} is set when the caller passes the reference trajectory as {@code outputs}
+     * and the model's as {@code reference}, so a tool-args matcher still gets the model's arguments
+     * first and the reference's second, as its signature says. Upstream fixed the same reversal in
+     * 0.2.1; an asymmetric matcher, such as the subset and superset modes, depends on it.
      */
-    private boolean isSuperset(List<ChatMessage> outputs, List<ChatMessage> reference) {
+    private boolean isSuperset(List<ChatMessage> outputs, List<ChatMessage> reference, boolean swapped) {
         List<ToolCall> outputCalls = flattenToolCalls(outputs);
         List<ToolCall> referenceCalls = flattenToolCalls(reference);
 
@@ -111,7 +116,10 @@ public final class TrajectoryMatchEvaluator implements Evaluator {
                 if (!outputCall.name().equals(referenceCall.name())) {
                     continue;
                 }
-                if (matcher.matches(argsOf(outputCall), argsOf(referenceCall))) {
+                boolean argsMatch = swapped
+                        ? matcher.matches(argsOf(referenceCall), argsOf(outputCall))
+                        : matcher.matches(argsOf(outputCall), argsOf(referenceCall));
+                if (argsMatch) {
                     consumed.add(i);
                     found = true;
                     break;

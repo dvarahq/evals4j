@@ -167,11 +167,37 @@ public final class MultiturnSimulation {
      */
     private static void append(List<ChatMessage> trajectory, Set<String> seenIds, List<ChatMessage> updates) {
         for (ChatMessage update : updates) {
-            ChatMessage withId = Messages.withGeneratedId(update);
+            ChatMessage withId = Messages.withGeneratedId(stripUnsupportedBlocks(update));
             if (seenIds.add(withId.id())) {
                 trajectory.add(withId);
             }
         }
+    }
+
+    /** Content block types the Chat Completions API accepts. */
+    private static final Set<String> CHAT_COMPLETIONS_BLOCK_TYPES =
+            Set.of("text", "image_url", "input_audio", "refusal", "audio", "file");
+
+    /**
+     * Drops content blocks Chat Completions rejects, such as the {@code reasoning} and
+     * {@code function_call} blocks a Responses API model returns. The trajectory is fed back to the
+     * app and the simulated user as model input, and tool calls are kept in {@code toolCalls}, so
+     * nothing is lost. Upstream does the same since OpenEvals 0.2.5.
+     */
+    static ChatMessage stripUnsupportedBlocks(ChatMessage message) {
+        if (!(message.content() instanceof List<?> blocks)) {
+            return message;
+        }
+        List<Object> kept = new java.util.ArrayList<>();
+        for (Object block : blocks) {
+            if (!(block instanceof java.util.Map<?, ?> map) || CHAT_COMPLETIONS_BLOCK_TYPES.contains(map.get("type"))) {
+                kept.add(block);
+            }
+        }
+        if (kept.size() == blocks.size()) {
+            return message;
+        }
+        return message.withContent(kept.isEmpty() ? "" : kept);
     }
 
     private static List<ChatMessage> normalize(Object response, String source) {

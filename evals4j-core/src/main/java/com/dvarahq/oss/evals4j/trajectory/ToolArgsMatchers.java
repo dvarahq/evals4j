@@ -50,12 +50,19 @@ public final class ToolArgsMatchers {
      * <p>Paths are dotted, so {@code "time.start"} reaches into a nested object. This is the
      * escape hatch for tools whose arguments carry incidental detail — ids, timestamps, request
      * nonces — that should not fail a match.
+     *
+     * <p>Every path must exist in both calls' arguments: a path missing from either side is not a
+     * match, even when it is missing from both. Since OpenEvals 0.2.1 upstream does the same; before
+     * that, two missing values compared equal.
      */
     public static ToolArgsMatcher onKeys(List<String> keyPaths) {
         List<String> paths = List.copyOf(keyPaths);
         return (output, reference) -> {
             for (String path : paths) {
-                if (!Objects.equals(valueAt(output, path), valueAt(reference, path))) {
+                Object outputValue = valueAt(output, path);
+                Object referenceValue = valueAt(reference, path);
+                if (outputValue == MISSING || referenceValue == MISSING
+                        || !Objects.equals(outputValue, referenceValue)) {
                     return false;
                 }
             }
@@ -79,18 +86,18 @@ public final class ToolArgsMatchers {
         return true;
     }
 
-    /** Follows a dotted path; any missing or non-map segment yields {@code null}. */
+    /** Marks a path that is not there, as distinct from one whose value is {@code null}. */
+    private static final Object MISSING = new Object();
+
+    /** Follows a dotted path; a missing key or a non-map segment yields {@link #MISSING}. */
     @SuppressWarnings("unchecked")
     static Object valueAt(Map<String, Object> args, String path) {
         Object current = args;
         for (String part : path.split("\\.")) {
-            if (!(current instanceof Map<?, ?> map)) {
-                return null;
+            if (!(current instanceof Map<?, ?> map) || !map.containsKey(part)) {
+                return MISSING;
             }
             current = ((Map<String, Object>) map).get(part);
-            if (current == null) {
-                return null;
-            }
         }
         return current;
     }

@@ -422,6 +422,13 @@ public final class JsonMatchEvaluator implements Evaluator {
     private record Flattened(Map<String, Object> outputs, Map<String, Object> reference) {}
 
     /**
+     * Stands in for a list element with no keys of its own, such as {@code {}}. Scoring is keyed on
+     * field presence, so a record with no fields would otherwise vanish from scoring whether or not
+     * it was matched. Upstream's name, so the two produce the same keys.
+     */
+    static final String EMPTY_RECORD_KEY = "__openevals_empty_record";
+
+    /**
      * Flattens two lists into {@code key_index} maps, pairing elements according to the list match
      * mode.
      *
@@ -435,9 +442,16 @@ public final class JsonMatchEvaluator implements Evaluator {
         if (listMatchMode == ListMatchMode.ORDERED) {
             for (int i = 0; i < outputs.size(); i++) {
                 putIndexed(outputsToUse, outputs.get(i), i);
+                if (outputs.get(i).isEmpty() && i >= reference.size()) {
+                    // An extra empty item has no fields to score.
+                    outputsToUse.put(EMPTY_RECORD_KEY + "_" + i, outputs.get(i));
+                }
             }
             for (int i = 0; i < reference.size(); i++) {
                 putIndexed(referenceToUse, reference.get(i), i);
+                if (reference.get(i).isEmpty() && i >= outputs.size()) {
+                    referenceToUse.put(EMPTY_RECORD_KEY + "_" + i, reference.get(i));
+                }
             }
             return new Flattened(outputsToUse, referenceToUse);
         }
@@ -456,9 +470,7 @@ public final class JsonMatchEvaluator implements Evaluator {
                     available.remove(best);
                 } else {
                     // No output left to pair with: the reference item scores 0.
-                    // Upstream leaves this branch unreachable through an uninitialized variable;
-                    // reaching it here is a deliberate fix, documented in PARITY.md.
-                    putIndexed(referenceToUse, referenceItem, i);
+                    putUnmatched(referenceToUse, referenceItem, i);
                 }
             }
             return new Flattened(outputsToUse, referenceToUse);
@@ -469,22 +481,69 @@ public final class JsonMatchEvaluator implements Evaluator {
         for (int i = 0; i < reference.size(); i++) {
             available.add(i);
         }
+        Map<Integer, Integer> exactMatches = Map.of();
+        if (listMatchMode == ListMatchMode.SAME_ELEMENTS) {
+            // Look for a full exact pairing first. Greedy pairing by key overlap can hand a reordered
+            // record a partial match and leave another exact pair impossible to form.
+            Map<Integer, Integer> candidates = new LinkedHashMap<>();
+            List<Integer> remaining = new ArrayList<>(available);
+            for (int i = 0; i < outputs.size(); i++) {
+                Map<String, Object> comparable = comparableKeys(outputs.get(i));
+                for (Integer index : remaining) {
+                    if (comparable.equals(comparableKeys(reference.get(index)))) {
+                        candidates.put(i, index);
+                        remaining.remove(index);
+                        break;
+                    }
+                }
+            }
+            if (candidates.size() == outputs.size() && outputs.size() == reference.size()) {
+                exactMatches = candidates;
+                available = remaining;
+            }
+        }
         for (int i = 0; i < outputs.size(); i++) {
             Map<String, Object> outputItem = outputs.get(i);
-            Integer best = bestMatch(available, reference, outputItem);
-            putIndexed(outputsToUse, outputItem, i);
+            Integer best = exactMatches.containsKey(i)
+                    ? exactMatches.get(i)
+                    : bestMatch(available, reference, outputItem);
             if (best != null) {
+                putIndexed(outputsToUse, outputItem, i);
                 putIndexed(referenceToUse, reference.get(best), i);
-                available.remove(best);
+                if (!exactMatches.containsKey(i)) {
+                    available.remove(best);
+                }
+            } else {
+                putUnmatched(outputsToUse, outputItem, i);
             }
         }
         if (listMatchMode == ListMatchMode.SAME_ELEMENTS) {
             // Unpaired reference elements become entries with no output, scoring 0.
             for (int position = 0; position < available.size(); position++) {
-                putIndexed(referenceToUse, reference.get(available.get(position)), outputs.size() + position);
+                putUnmatched(referenceToUse, reference.get(available.get(position)), outputs.size() + position);
             }
         }
         return new Flattened(outputsToUse, referenceToUse);
+    }
+
+    /** The keys that decide pairing: excluded and rubric-judged keys never do. */
+    private Map<String, Object> comparableKeys(Map<String, Object> item) {
+        Map<String, Object> comparable = new LinkedHashMap<>();
+        item.forEach((key, value) -> {
+            if (!excludeKeys.contains(key) && !rubric.containsKey(key)) {
+                comparable.put(key, value);
+            }
+        });
+        return comparable;
+    }
+
+    /** An element left without a partner; an empty one still leaves a key, so it scores 0. */
+    private static void putUnmatched(Map<String, Object> target, Map<String, Object> item, int index) {
+        if (item.isEmpty()) {
+            target.put(EMPTY_RECORD_KEY + "_" + index, item);
+        } else {
+            putIndexed(target, item, index);
+        }
     }
 
     /** The index in {@code candidates} sharing the most equal comparable keys with {@code item}. */

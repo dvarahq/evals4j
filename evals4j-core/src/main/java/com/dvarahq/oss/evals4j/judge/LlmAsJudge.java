@@ -239,20 +239,29 @@ public final class LlmAsJudge implements Evaluator {
         }
     }
 
-    /** Appends the examples to the last user message, as OpenEvals does. */
+    /**
+     * Appends the examples to the last user message, as OpenEvals does. A message made of content
+     * blocks, as an attachment prompt is, gets them as one more text block after the attachments.
+     */
     private void appendFewShotExamples(List<ChatMessage> messages) {
+        String examples = FewShotExample.render(fewShotExamples);
         for (int i = messages.size() - 1; i >= 0; i--) {
             ChatMessage message = messages.get(i);
             if (!ChatMessage.ROLE_USER.equals(message.role())) {
                 continue;
             }
-            if (!(message.content() instanceof String content)) {
+            if (message.content() instanceof String content) {
+                messages.set(i, message.withContent(content + "\n\n" + examples));
+            } else if (message.content() instanceof List<?> blocks) {
+                List<Object> withExamples = new ArrayList<>(blocks);
+                withExamples.add(Map.of("type", "text", "text", examples));
+                messages.set(i, message.withContent(withExamples));
+            } else {
                 throw new IllegalStateException(
-                        "Few-shot examples can only be appended to a text user message, but the last user "
-                                + "message has structured content. Build the examples into the prompt "
-                                + "function instead.");
+                        "Few-shot examples can only be appended to a user message of text or content blocks, but "
+                                + "the last user message has " + message.content().getClass().getSimpleName()
+                                + " content. Build the examples into the prompt function instead.");
             }
-            messages.set(i, message.withContent(content + "\n\n" + FewShotExample.render(fewShotExamples)));
             return;
         }
         throw new IllegalStateException(

@@ -231,4 +231,33 @@ class MultiturnSimulationTest {
         assertThat(inverted.get(1).role()).isEqualTo(ChatMessage.ROLE_USER);
         assertThat(inverted.get(1).text()).isEqualTo("It ships tomorrow.");
     }
+
+    @Test
+    void dropsContentBlocksChatCompletionsRejects() {
+        // OpenEvals 0.2.5: a Responses API model's reasoning blocks must not reach the trajectory.
+        ChatMessage reply = ChatMessage.assistant("").withContent(List.of(
+                Map.of("type", "reasoning", "summary", "thinking..."),
+                Map.of("type", "text", "text", "Hello")));
+
+        ChatMessage stripped = MultiturnSimulation.stripUnsupportedBlocks(reply);
+
+        assertThat(stripped.content()).isEqualTo(List.of(Map.of("type", "text", "text", "Hello")));
+    }
+
+    @Test
+    void leavesAMessageOfOnlyRejectedBlocksWithEmptyText() {
+        ChatMessage reply = ChatMessage.assistant("")
+                .withContent(List.of(Map.of("type", "function_call", "name", "lookup")));
+
+        assertThat(MultiturnSimulation.stripUnsupportedBlocks(reply).content()).isEqualTo("");
+    }
+
+    @Test
+    void leavesTextAndSupportedBlocksAlone() {
+        ChatMessage text = ChatMessage.assistant("plain");
+        ChatMessage blocks = ChatMessage.user(List.of(Map.of("type", "text", "text", "hi")));
+
+        assertThat(MultiturnSimulation.stripUnsupportedBlocks(text)).isSameAs(text);
+        assertThat(MultiturnSimulation.stripUnsupportedBlocks(blocks)).isSameAs(blocks);
+    }
 }
