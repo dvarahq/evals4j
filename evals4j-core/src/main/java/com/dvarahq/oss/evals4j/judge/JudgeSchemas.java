@@ -24,7 +24,9 @@ import java.util.List;
 public final class JudgeSchemas {
 
     static final String BOOLEAN_DESCRIPTION =
-            "A score that is true if criteria in the prompt are met, and false otherwise.";
+            "A score that is true if criteria in the prompt are met, and false otherwise. If the prompt"
+                    + " asks a yes/no question, true means yes and false means no. If the prompt says what"
+                    + " true means, follow the prompt.";
 
     static final String CONTINUOUS_DESCRIPTION =
             "A number that represents the degree to which the criteria in the prompt are met, from 0.0 to"

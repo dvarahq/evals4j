@@ -215,4 +215,44 @@ class TrajectoryMatchParityTest {
                         .passed())
                 .isTrue();
     }
+
+    // ---- test_trajectory_match_with_nested_field_overrides_requires_key (0.2.1) -------------
+
+    @Test
+    @DisplayName("an override path missing from both calls is not a match")
+    void overridePathsMustExist() {
+        List<ChatMessage> trajectory = List.of(ChatMessage.assistant("", List.of(
+                new ToolCall("", "lookup_policy", "{\"time\":{\"end\":\"2025-03-22T20:34:40Z\"}}"))));
+        TrajectoryMatchEvaluator evaluator = TrajectoryMatchEvaluator.builder()
+                .matchMode(TrajectoryMatchMode.STRICT)
+                .overrideOnKeys("lookup_policy", "time.start")
+                .build();
+
+        assertThat(score(evaluator, trajectory, trajectory)).isFalse();
+    }
+
+    // ---- test_trajectory_matcher_arg_order.py (0.2.1) ---------------------------------------
+
+    private static List<ChatMessage> flightLookup(String source) {
+        return List.of(
+                ChatMessage.user("What time is my flight?"),
+                ChatMessage.assistant("", List.of(
+                        new ToolCall("1", "get_flight_info", "{\"source\":\"" + source + "\"}"))));
+    }
+
+    @ParameterizedTest(name = "{0} hands a custom matcher the output's args first")
+    @CsvSource({"STRICT", "UNORDERED", "SUBSET", "SUPERSET"})
+    void customMatcherReceivesOutputArgsFirst(TrajectoryMatchMode mode) {
+        List<List<Object>> calls = new java.util.ArrayList<>();
+        TrajectoryMatchEvaluator evaluator = TrajectoryMatchEvaluator.builder()
+                .matchMode(mode)
+                .override("get_flight_info", (output, reference) -> {
+                    calls.add(List.of(output.get("source"), reference.get("source")));
+                    return true;
+                })
+                .build();
+
+        assertThat(score(evaluator, flightLookup("output"), flightLookup("reference"))).isTrue();
+        assertThat(calls).isNotEmpty().allSatisfy(call -> assertThat(call).containsExactly("output", "reference"));
+    }
 }

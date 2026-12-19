@@ -212,6 +212,90 @@ class JsonMatchParityTest {
         assertThat(results.get(3).score().doubleValue()).isEqualTo(0.0);
     }
 
+    // ---- empty records and reordering (OpenEvals 0.2.1 to 0.2.5) ----------------------------
+
+    private static double allScore(JsonMatchEvaluator.ListMatchMode mode, Object outputs, Object reference) {
+        List<EvaluatorResult> results = run(
+                JsonMatchEvaluator.builder()
+                        .aggregator(JsonMatchEvaluator.Aggregator.ALL)
+                        .listMatchMode(mode)
+                        .build(),
+                outputs,
+                reference);
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).key()).isEqualTo("json_match:all");
+        return results.get(0).score().doubleValue();
+    }
+
+    @Test
+    void sameElementsPenalizesAnExtraEmptyOutput() {
+        assertThat(allScore(JsonMatchEvaluator.ListMatchMode.SAME_ELEMENTS,
+                List.of(map("total", 6), map()), List.of(map("total", 6)))).isEqualTo(0.0);
+    }
+
+    @Test
+    void sameElementsPenalizesAnExtraEmptyReference() {
+        assertThat(allScore(JsonMatchEvaluator.ListMatchMode.SAME_ELEMENTS,
+                List.of(map("total", 6)), List.of(map("total", 6), map()))).isEqualTo(0.0);
+    }
+
+    @Test
+    void sameElementsMatchesEmptyRecordsWithEachOther() {
+        assertThat(allScore(JsonMatchEvaluator.ListMatchMode.SAME_ELEMENTS,
+                List.of(map("total", 6), map()), List.of(map("total", 6), map()))).isEqualTo(1.0);
+    }
+
+    @Test
+    void scoresUnmatchedEmptyRecordsInEveryListMode() {
+        var superset = JsonMatchEvaluator.ListMatchMode.SUPERSET;
+        var subset = JsonMatchEvaluator.ListMatchMode.SUBSET;
+        var ordered = JsonMatchEvaluator.ListMatchMode.ORDERED;
+        List<Map<String, Object>> one = List.of(map("total", 6));
+        List<Map<String, Object>> oneAndEmpty = List.of(map("total", 6), map());
+
+        assertThat(allScore(superset, one, oneAndEmpty)).isEqualTo(0.0);
+        assertThat(allScore(superset, oneAndEmpty, one)).isEqualTo(1.0);
+        assertThat(allScore(subset, oneAndEmpty, one)).isEqualTo(0.0);
+        assertThat(allScore(subset, one, oneAndEmpty)).isEqualTo(1.0);
+        assertThat(allScore(ordered, oneAndEmpty, one)).isEqualTo(0.0);
+        assertThat(allScore(ordered, one, oneAndEmpty)).isEqualTo(0.0);
+        assertThat(allScore(ordered, oneAndEmpty, oneAndEmpty)).isEqualTo(1.0);
+    }
+
+    @Test
+    void sameElementsMatchesReorderedRecordsExactly() {
+        // A greedy pairing would match {total: 1} to the record that also has count: 2 and strand
+        // the other pair; upstream now looks for a full exact match first.
+        List<Map<String, Object>> shortFirst = List.of(map("total", 1), map("total", 1, "count", 2));
+        List<Map<String, Object>> longFirst = List.of(map("total", 1, "count", 2), map("total", 1));
+        JsonMatchEvaluator evaluator = JsonMatchEvaluator.builder()
+                .listMatchMode(JsonMatchEvaluator.ListMatchMode.SAME_ELEMENTS)
+                .aggregator(JsonMatchEvaluator.Aggregator.ALL)
+                .listAggregator(JsonMatchEvaluator.ListAggregator.ALL)
+                .build();
+
+        for (List<EvaluatorResult> results :
+                List.of(run(evaluator, shortFirst, longFirst), run(evaluator, longFirst, shortFirst))) {
+            assertThat(results.get(0).key()).isEqualTo("json_match:all");
+            assertThat(results.get(0).score().doubleValue()).isEqualTo(1.0);
+        }
+    }
+
+    @Test
+    void supersetWithNoOutputsScoresZero() {
+        List<EvaluatorResult> results = run(
+                JsonMatchEvaluator.builder()
+                        .listMatchMode(JsonMatchEvaluator.ListMatchMode.SUPERSET)
+                        .aggregator(JsonMatchEvaluator.Aggregator.AVERAGE)
+                        .listAggregator(JsonMatchEvaluator.ListAggregator.AVERAGE)
+                        .build(),
+                List.of(),
+                List.of(map("a", 1)));
+
+        assertThat(results.get(0).key()).isEqualTo("json_match:average");
+        assertThat(results.get(0).score().doubleValue()).isEqualTo(0.0);
+    }
+
     // ---- rubric keys ------------------------------------------------------------------------
 
     @Test

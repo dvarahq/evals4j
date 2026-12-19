@@ -610,9 +610,8 @@ it needs the Central and GPG secrets set on the repository.
 Documented in [PARITY.md](PARITY.md), including where a bug in upstream was fixed rather than
 reproduced.
 
-evals4j 0.5.0 ports OpenEvals 0.2.0. Upstream's 0.2.1 to 0.2.5, which change four prompts and fix
-some JSON-match and trajectory edge cases, are not included yet; catching up is
-[#29](https://github.com/dvarahq/evals4j/issues/29).
+evals4j tracks OpenEvals Python 0.2.5. Releases up to 0.5.0 ported 0.2.0; 0.6.0 brings in 0.2.1 to
+0.2.5, which change four prompts and fix some JSON-match and trajectory edge cases.
 
 ## License
 

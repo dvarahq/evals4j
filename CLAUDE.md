@@ -1,7 +1,7 @@
 # evals4j
 
 A Java port of LangChain's [OpenEvals](https://github.com/langchain-ai/openevals) (MIT, reviewed at
-commit `43fd6af`, v0.2.0) for **Spring AI** and **LangChain4j**. Published to Maven Central under
+commit `3bac6a5`, Python 0.2.5) for **Spring AI** and **LangChain4j**. Published to Maven Central under
 `com.dvarahq.oss`; `0.5.0` is live.
 
 ## Layout
@@ -40,7 +40,7 @@ This is a port, and the value is in matching upstream, not in improving on it.
 - **The 33 prompts are byte-identical to upstream** and live as classpath resources, not Java text
   blocks, so no escaping rule can alter them. `PromptParityTest` checks all 33 against SHA-256
   checksums in `evals4j-core/src/test/resources/parity/prompt-checksums.txt`. Do not reformat them.
-- **Trajectory and JSON-match behaviour is pinned to upstream's own test fixtures** (45 cases
+- **Trajectory and JSON-match behaviour is pinned to upstream's own test fixtures** (56 cases
   transcribed from the Python suite). If a change makes those fail, the change is wrong unless
   upstream changed too.
 - Deliberate deviations — including two upstream bugs fixed rather than reproduced — are documented

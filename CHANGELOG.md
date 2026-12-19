@@ -3,6 +3,32 @@
 Notable changes per release. Versions are evals4j's own; the OpenEvals version it ports is recorded
 in [PARITY.md](PARITY.md).
 
+## 0.6.0 — unreleased
+
+In progress. The version on Maven Central is [0.5.0](#050--2026-12-18).
+
+### Changed
+
+- **Caught up with OpenEvals Python 0.2.1 to 0.2.5** (upstream commit `3bac6a5`).
+  ([#29](https://github.com/dvarahq/evals4j/issues/29)) Scores can change, so this is worth
+  re-baselining against:
+  - `PERCEIVED_ERROR_PROMPT`, `HALLUCINATION_PROMPT`, `TOXICITY_PROMPT` and `PII_LEAKAGE_PROMPT` now
+    say what `true` means, and the boolean score description tells the judge that `true` means yes
+    for a yes/no question. Upstream made these after judges flipped the polarity of detection prompts.
+  - JSON match: an empty `{}` record with no partner now scores 0 in every list mode instead of being
+    ignored, and `SAME_ELEMENTS` matches reordered records that a greedy pairing used to mismatch.
+  - Trajectory match: a key-based override (`overrideOnKeys`) no longer matches when a path is
+    missing from both calls, and custom `ToolArgsMatcher`s always receive the model's arguments
+    first. In `SUBSET` and `UNORDERED` modes they used to receive them reversed, which also affected
+    the asymmetric built-in `SUBSET` and `SUPERSET` argument modes.
+
+### Fixed
+
+- Few-shot examples on a prompt with attachments are appended as a text block after them, instead
+  of throwing.
+- Multi-turn simulations drop content blocks Chat Completions rejects, such as a Responses API
+  model's `reasoning` blocks, from the trajectory.
+
 ## 0.5.0 — 2026-12-18
 
 Evals4j's own work again: RAG scorers that check each claim and each retrieved passage, datasets and
