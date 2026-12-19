@@ -11,6 +11,10 @@ A Java port of LangChain's [OpenEvals](https://github.com/langchain-ai/openevals
 LLM-as-judge engine, the same 33-prompt catalog, the same trajectory and structured-output matchers.
 evals4j is an independent project and is not affiliated with or endorsed by LangChain, Inc.
 
+Beyond the port, evals4j adds claim-level RAG scorers, datasets and experiments with run-to-run
+comparison, a judge panel and calibration against human labels, background scoring of live traffic,
+and scores on your OpenTelemetry traces.
+
 Evals are to LLM applications what tests are to ordinary software: a way to find out whether a
 prompt change made things better or worse before your users do.
 
@@ -471,7 +475,11 @@ List<CompletableFuture<EvaluatorResult>> scores = cases.stream()
 The JSON-match evaluator judges each rubric key concurrently on this path, instead of one after
 another.
 
-In production, an application with a Micrometer `MeterRegistry` gets a `MicrometerEvalTracer`
+---
+
+## In production
+
+An application with a Micrometer `MeterRegistry` gets a `MicrometerEvalTracer`
 automatically from the starter, publishing `evals4j.evaluation.score` and
 `evals4j.evaluation.duration` tagged by evaluator and feedback key. Boolean scores record as 0 or 1,
 so the mean is the pass rate.

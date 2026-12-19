@@ -8,7 +8,7 @@ Nothing here is published to Maven Central — the module exists to be read and 
 |---|---|---|
 | [`AgentTrajectoryExample`](src/main/java/com/dvarahq/oss/evals4j/examples/AgentTrajectoryExample.java) | tool-call matching, match modes, per-tool argument overrides | **no** |
 | [`QuickstartExample`](src/main/java/com/dvarahq/oss/evals4j/examples/QuickstartExample.java) | LLM-as-judge: conciseness, correctness, continuous scores | yes |
-| [`RagExample`](src/main/java/com/dvarahq/oss/evals4j/examples/RagExample.java) | the four RAG evaluators, and why they are separate | yes |
+| [`RagExample`](src/main/java/com/dvarahq/oss/evals4j/examples/RagExample.java) | the four upstream RAG judges, and why they are separate | yes |
 | [`StructuredExtractionExample`](src/main/java/com/dvarahq/oss/evals4j/examples/StructuredExtractionExample.java) | per-key scoring of extracted objects, exact fields plus a rubric field | yes |
 | [`SimulationExample`](src/main/java/com/dvarahq/oss/evals4j/examples/SimulationExample.java) | driving an agent through a whole conversation, then scoring it | yes |
 | [`EvalSuiteExampleTest`](src/test/java/com/dvarahq/oss/evals4j/examples/EvalSuiteExampleTest.java) | an eval suite as a JUnit test class | partly |
@@ -65,7 +65,9 @@ skips without a key:
 
 - **Never used an eval library before** — `QuickstartExample`.
 - **Testing an agent** — `AgentTrajectoryExample`, then `SimulationExample`.
-- **Testing a RAG pipeline** — `RagExample`. The four evaluators tell you whether the retriever or
-  the generator is at fault, which one score cannot.
+- **Testing a RAG pipeline** — `RagExample`. The four judges tell you whether the retriever or
+  the generator is at fault, which one score cannot. For claim-level scores and retrieval ranking,
+  see `FaithfulnessEvaluator`, `ContextPrecisionEvaluator` and `ContextRecallEvaluator` in the
+  [main README](../README.md#which-rag-evaluator).
 - **Testing extraction or tool arguments** — `StructuredExtractionExample`.
 - **Wiring evals into an existing test suite** — `EvalSuiteExampleTest`.

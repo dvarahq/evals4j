@@ -44,10 +44,11 @@ This is a port, and the value is in matching upstream, not in improving on it.
 - **Trajectory and JSON-match behaviour is pinned to upstream's own test fixtures** (56 cases
   transcribed from the Python suite). If a change makes those fail, the change is wrong unless
   upstream changed too.
-- Deliberate deviations — including two upstream bugs fixed rather than reproduced — are documented
+- Deliberate deviations — including an upstream bug fixed rather than reproduced — are documented
   in [PARITY.md](PARITY.md). Add to it rather than diverging silently.
-- The one upstream capability not reproduced is LangSmith export; there is no Java SDK. `EvalTracer`
-  is the seam if that ever changes.
+- Two upstream capabilities are not reproduced. LangSmith export has no Java SDK; `EvalTracer` is the
+  seam if that ever changes, and `OpenTelemetryEvalTracer` covers much of the need. The experimental,
+  Python-only graph module is left out until it settles upstream; see PARITY.md.
 
 ## Releasing
 
