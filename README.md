@@ -157,6 +157,27 @@ JsonNode raw = LlmAsJudge.builder()
         .evaluateRaw(EvalRequest.ofOutputs(ticket));
 ```
 
+**A panel of judges** combines several judges of the same criterion, to reduce one model's bias:
+
+```java
+PanelEvaluator panel = PanelEvaluator.builder()
+        .feedbackKey("correctness")
+        .judge("gpt", gptJudge)
+        .judge("claude", claudeJudge)
+        .judge("gemini", geminiJudge)
+        .build();
+```
+
+- **Pass/fail scores** are decided by majority vote. A tie does not pass: it scores `false` with
+  `panel_tie: true`. A panel with an even number of judges logs a warning, since it can tie.
+- **Numeric scores** are averaged.
+- **Each judge's score** is in the metadata under `panel_scores`, and `panel_disagreement` says
+  whether they differed.
+- **A judge that throws** doesn't vote and is listed under `panel_failed`. If fewer than half the
+  judges answer, the panel throws.
+- **Async:** `evaluateAsync` asks every judge at once.
+- **Token usage** is the judges' total, recorded only when every judge answered and reported it.
+
 ---
 
 ## Prompt catalog
