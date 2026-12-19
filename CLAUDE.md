@@ -15,6 +15,7 @@ major-version-61 bytecode), built on JDK 21. Root package `com.dvarahq.oss.evals
 | `evals4j-springai` / `evals4j-langchain4j` | thin adapters implementing `JudgeModel` |
 | `evals4j-spring-boot-starter` | autoconfiguration; Spring AI wins when both are present |
 | `evals4j-sandbox` | Docker + local `SandboxRunner` |
+| `evals4j-opentelemetry` | `EvalTracer` emitting GenAI `gen_ai.evaluation.result` events. Depends on `opentelemetry-api` only |
 | `evals4j-junit5` | assertions, `EvalReport`, `@EvalSuite` |
 | `evals4j-examples` | runnable examples. Built by CI, **never published** |
 | `evals4j-bom` | dependency management |

@@ -50,6 +50,7 @@
     <module>evals4j-sandbox</module>
     <module>evals4j-junit5</module>
     <module>evals4j-spring-boot-starter</module>
+    <module>evals4j-opentelemetry</module>
     <module>evals4j-examples</module>
   </modules>
 
@@ -64,6 +65,7 @@
 
     <jackson.version>2.20.0</jackson.version>
     <slf4j.version>2.0.17</slf4j.version>
+    <opentelemetry.version>1.69.1</opentelemetry.version>
     <junit.version>5.14.0</junit.version>
     <assertj.version>3.27.6</assertj.version>
 
@@ -154,6 +156,11 @@
       <dependency>
         <groupId>com.dvarahq.oss</groupId>
         <artifactId>evals4j-spring-boot-starter</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.dvarahq.oss</groupId>
+        <artifactId>evals4j-opentelemetry</artifactId>
         <version>${project.version}</version>
       </dependency>
     </dependencies>

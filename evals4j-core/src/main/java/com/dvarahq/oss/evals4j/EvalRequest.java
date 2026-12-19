@@ -20,17 +20,30 @@ import java.util.Map;
  * @param referenceOutputs the expected result, when the evaluator needs one; may be {@code null}
  * @param variables extra prompt variables
  * @param attachments images or audio spliced in at {@code {attachments}}
+ * @param traceContext the traced call this evaluation scores, for a tracer that records scores
+ *     against it; may be {@code null}. Nothing an evaluator scores depends on it.
  */
 public record EvalRequest(
         Object inputs,
         Object outputs,
         Object referenceOutputs,
         Map<String, Object> variables,
-        List<Attachment> attachments) {
+        List<Attachment> attachments,
+        TraceContext traceContext) {
 
     public EvalRequest {
         variables = variables == null ? Map.of() : Map.copyOf(variables);
         attachments = attachments == null ? List.of() : List.copyOf(attachments);
+    }
+
+    /** A request that names no traced call, as requests were before trace context existed. */
+    public EvalRequest(
+            Object inputs,
+            Object outputs,
+            Object referenceOutputs,
+            Map<String, Object> variables,
+            List<Attachment> attachments) {
+        this(inputs, outputs, referenceOutputs, variables, attachments, null);
     }
 
     public static EvalRequest of(Object inputs, Object outputs) {
@@ -56,7 +69,8 @@ public record EvalRequest(
                 .outputs(outputs)
                 .referenceOutputs(referenceOutputs)
                 .variables(variables)
-                .attachments(attachments);
+                .attachments(attachments)
+                .traceContext(traceContext);
     }
 
     public static final class Builder {
@@ -64,6 +78,7 @@ public record EvalRequest(
         private Object outputs;
         private Object referenceOutputs;
         private final Map<String, Object> variables = new LinkedHashMap<>();
+        private TraceContext traceContext;
         private final List<Attachment> attachments = new ArrayList<>();
 
         public Builder inputs(Object inputs) {
@@ -106,8 +121,14 @@ public record EvalRequest(
             return this;
         }
 
+        /** The traced call this evaluation scores; see {@link TraceContext}. */
+        public Builder traceContext(TraceContext traceContext) {
+            this.traceContext = traceContext;
+            return this;
+        }
+
         public EvalRequest build() {
-            return new EvalRequest(inputs, outputs, referenceOutputs, variables, attachments);
+            return new EvalRequest(inputs, outputs, referenceOutputs, variables, attachments, traceContext);
         }
     }
 }

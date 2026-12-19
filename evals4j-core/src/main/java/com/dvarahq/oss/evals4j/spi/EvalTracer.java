@@ -1,5 +1,6 @@
 package com.dvarahq.oss.evals4j.spi;
 
+import com.dvarahq.oss.evals4j.EvalRequest;
 import com.dvarahq.oss.evals4j.result.EvaluatorResult;
 
 import java.util.List;
@@ -29,6 +30,20 @@ public interface EvalTracer {
      */
     default Object onStart(String runName, String feedbackKey) {
         return null;
+    }
+
+    /**
+     * Called before the scorer runs, with the request it will score. {@code ScorerRunner} calls this
+     * one; by default it ignores the request and calls {@link #onStart(String, String)}, so a tracer
+     * that has no use for the request implements only that.
+     *
+     * <p>Override it to read what the request says about the scored call, such as its
+     * {@link com.dvarahq.oss.evals4j.EvalRequest#traceContext() trace context}. It runs on the thread
+     * that started the evaluation, before any hand-off to a pool, so thread-bound context such as a
+     * tracing framework's current span is still in reach here and nowhere later.
+     */
+    default Object onStart(String runName, String feedbackKey, EvalRequest request) {
+        return onStart(runName, feedbackKey);
     }
 
     default void onFinish(Object token, String runName, List<EvaluatorResult> results) {}
