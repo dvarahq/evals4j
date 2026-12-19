@@ -67,7 +67,7 @@ differently depending on which API you call. evals4j has one implementation and 
 |---|---|---|
 | pyright / mypy evaluators | `JavacEvaluator` (JDK Compiler API, in-process) | The JVM analogue of "type-check the generated code", with nothing to install. `CliCheckEvaluator` keeps the shell-out shape for any other language. |
 | E2B cloud sandbox | `SandboxRunner` SPI, Docker and local implementations | E2B has no Java SDK. Docker is the portable equivalent. |
-| LangSmith run-tree metadata | `EvalTracer` SPI, with slf4j, Micrometer and OpenTelemetry implementations | No LangSmith Java SDK exists. **This is the one upstream capability not reproduced** — see below. |
+| LangSmith run-tree metadata | `EvalTracer` SPI, with slf4j, Micrometer and OpenTelemetry implementations | No LangSmith Java SDK exists. **One of two upstream capabilities not reproduced**, with the experimental graph module — see below. |
 | pytest / vitest plugin | `evals4j-junit5` | Assertions, `EvalReport`, and `@EvalSuite` — a JUnit `Extension` that supplies the report and writes it out, with `META-INF/services` registration for a module that wants no annotation. Under `@EvalSuite` the report attaches itself through an ambient `EvalScope`, reaching what the pytest plugin gets by patching itself in — without the patching. |
 | separate `*_async` twin per evaluator | `evaluate` + `evaluateAsync` on one type | Java does not need duplicated call sites. |
 | `code_extraction` via two bound tools | one structured-output schema with a `has_code` flag | Expresses the same choice through the single `JudgeModel` SPI, so it works with every adapter rather than only those exposing tool binding. |
@@ -129,7 +129,7 @@ matching Python's `KeyError`.
 **LangSmith export.** OpenEvals stamps `__ls_framework`, `__ls_evaluator` and `__ls_language` onto
 the LangSmith run tree and logs feedback through the pytest plugin. There is no LangSmith Java SDK,
 and an untested hand-rolled REST client would be worse than none. The `EvalTracer` SPI is the seam
-where such an implementation would go; `Slf4jEvalTracer` and `MicrometerEvalTracer` ship today, and
+where such an implementation would go; `Slf4jEvalTracer`, `MicrometerEvalTracer` and `OpenTelemetryEvalTracer` ship today, and
 the Spring Boot starter registers one automatically — Micrometer when the application has a
 `MeterRegistry`, slf4j otherwise. A tracer that returns a run id from `onStart` has it recorded as
 each result's `sourceRunId`, which is the hook an export implementation would use.
@@ -138,6 +138,9 @@ each result's `sourceRunId`, which is the hook an export implementation would us
 it records each score as a GenAI `gen_ai.evaluation.result` event on the scored call's trace, and
 LangSmith, like most observability back ends, accepts OpenTelemetry. It is not a LangSmith export,
 though: there is no run tree and no `__ls_*` metadata.
+
+**The graph module.** Upstream's experimental, Python-only `openevals.graph` is not ported; see
+[Not ported, and why](#not-ported-and-why) below.
 
 **Streaming judges.** Neither upstream nor evals4j streams judge output; scores are read from a
 complete structured response.
