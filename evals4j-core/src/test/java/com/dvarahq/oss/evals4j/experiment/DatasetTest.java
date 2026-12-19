@@ -1,6 +1,7 @@
 package com.dvarahq.oss.evals4j.experiment;
 
 import com.dvarahq.oss.evals4j.EvalRequest;
+import com.dvarahq.oss.evals4j.result.Score;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -130,5 +131,66 @@ class DatasetTest {
     void aCaseWithoutContextSetsNoContextVariable() {
         // The RAG evaluators fail loudly on a missing context; an empty one would score instead.
         assertThat(DatasetCase.of("a", "q").toRequest("x").variables()).doesNotContainKey("context");
+    }
+
+    @Test
+    void readsJsonLinesLabelsKeyedByScorer() throws IOException {
+        Dataset dataset = Dataset.fromJsonLines(file("d.jsonl", """
+                {"id": "a", "outputs": "Paris", "labels": {"correctness": true, "helpfulness": 4}}
+                {"id": "b", "outputs": "Lyon"}
+                """));
+
+        DatasetCase a = dataset.cases().get(0);
+        assertThat(a.label("correctness")).isEqualTo(Score.of(true));
+        assertThat(a.label("helpfulness")).isEqualTo(Score.of(4.0));
+        assertThat(a.metadata()).containsOnlyKeys("outputs");
+        assertThat(dataset.cases().get(1).labels()).isEmpty();
+    }
+
+    @Test
+    void readsCsvLabelColumnsAndLeavesEmptyCellsUnlabelled() throws IOException {
+        Dataset dataset = Dataset.fromCsv(file("d.csv", """
+                id,outputs,label.correctness,label.helpfulness
+                a,Paris,true,4.5
+                b,Lyon,FALSE,
+                """));
+
+        assertThat(dataset.cases().get(0).labels())
+                .containsExactly(Map.entry("correctness", Score.of(true)), Map.entry("helpfulness", Score.of(4.5)));
+        assertThat(dataset.cases().get(1).labels()).containsExactly(Map.entry("correctness", Score.of(false)));
+        assertThat(dataset.cases().get(0).metadata()).containsOnlyKeys("outputs");
+    }
+
+    @Test
+    void namesTheRowWithALabelThatIsNotAScore() throws IOException {
+        Path csv = file("d.csv", """
+                id,label.correctness
+                a,maybe
+                """);
+
+        assertThatThrownBy(() -> Dataset.fromCsv(csv))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("row 2")
+                .hasMessageContaining("the label for \"correctness\" is maybe");
+    }
+
+    @Test
+    void rejectsLabelsThatAreNotAnObject() throws IOException {
+        Path jsonl = file("d.jsonl", """
+                {"id": "a", "labels": true}
+                """);
+
+        assertThatThrownBy(() -> Dataset.fromJsonLines(jsonl))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("must be an object keyed by feedback key");
+    }
+
+    @Test
+    void labelsCanBeAddedInCode() {
+        DatasetCase c = DatasetCase.of("a", "q").withLabel("correctness", true).withLabel("helpfulness", 3);
+
+        assertThat(c.label("correctness")).isEqualTo(Score.of(true));
+        assertThat(c.label("helpfulness")).isEqualTo(Score.of(3.0));
+        assertThat(c.label("other")).isNull();
     }
 }
