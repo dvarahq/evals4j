@@ -22,6 +22,14 @@ In progress. The version on Maven Central is [0.5.0](#050--2026-12-18).
     first. In `SUBSET` and `UNORDERED` modes they used to receive them reversed, which also affected
     the asymmetric built-in `SUBSET` and `SUPERSET` argument modes.
 
+### Added
+
+- **`PanelEvaluator`**, several judges of one criterion combined into one score: a majority vote
+  for pass/fail, the mean for numeric scores. A tie does not pass, a judge that throws loses only
+  its vote, and the async path asks every judge at once. Each judge's score, disagreement, ties and
+  failures are in the metadata, and token usage is their total.
+  ([#18](https://github.com/dvarahq/evals4j/issues/18))
+
 ### Fixed
 
 - Few-shot examples on a prompt with attachments are appended as a text block after them, instead

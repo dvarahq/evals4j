@@ -107,6 +107,10 @@ unchanged.
 with a bounded queue and a token budget. OpenEvals leaves online evaluation to LangSmith, which has
 no Java SDK, so there is nothing upstream to match; the evaluators it runs are unchanged.
 
+**`PanelEvaluator`** (`judge` package). Combines several judges of one criterion by majority vote,
+or by mean for numeric scores, so one model's bias weighs less. Upstream has no panel; each judge
+in it is an ordinary evaluator and scores exactly as it would alone.
+
 ### Prompt templating
 
 Upstream prompts are Python `str.format` templates. `PromptTemplate` fills `{name}` placeholders
