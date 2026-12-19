@@ -57,6 +57,7 @@ Requires **Java 17+**. Add the BOM, then whichever modules you need.
 | `evals4j-spring-boot-starter` | auto-configures whichever of the two is on your classpath |
 | `evals4j-sandbox` | Docker and local sandbox runners, for evaluating generated code |
 | `evals4j-junit5` | assertions, and `@EvalSuite` to report the trend across runs |
+| `evals4j-opentelemetry` | records each score on the scored call's OpenTelemetry trace |
 
 Runnable examples live in [`evals4j-examples`](evals4j-examples) — start with
 [`AgentTrajectoryExample`](evals4j-examples/src/main/java/com/dvarahq/oss/evals4j/examples/AgentTrajectoryExample.java),
@@ -474,6 +475,44 @@ In production, an application with a Micrometer `MeterRegistry` gets a `Micromet
 automatically from the starter, publishing `evals4j.evaluation.score` and
 `evals4j.evaluation.duration` tagged by evaluator and feedback key. Boolean scores record as 0 or 1,
 so the mean is the pass rate.
+
+### Scores on your OpenTelemetry traces
+
+If you already trace LLM calls with OpenTelemetry, `evals4j-opentelemetry` records each score on
+the trace of the call it scored, so Langfuse, Phoenix, Grafana or any other OpenTelemetry back end
+shows it beside the call:
+
+```java
+EvalTracer tracer = OpenTelemetryEvalTracer.create(openTelemetry);   // or create() for the global one
+LlmAsJudge judge = LlmAsJudge.builder()
+        .prompt(Prompts.CORRECTNESS_PROMPT)
+        .model(judgeModel)
+        .tracer(tracer)
+        .build();
+```
+
+- **Each score is a `gen_ai.evaluation.result` event,** in the shape the OpenTelemetry GenAI
+  semantic conventions define. It carries `gen_ai.evaluation.name`, `gen_ai.evaluation.score.value`,
+  `gen_ai.evaluation.score.label` (`pass` or `fail`, for pass/fail scores), and
+  `gen_ai.evaluation.explanation`. A scorer that throws gives `error.type`. Judge token usage is under
+  `evals4j.judge.*`.
+- **Scoring inside the call's span** just works: the event is parented to the current span.
+- **Scoring later or on another thread,** as `BackgroundScorer` and experiments do, needs the call's
+  identity on the request. Capture it inside the call:
+
+  ```java
+  scorer.submit(EvalRequest.builder()
+          .inputs(question).outputs(answer)
+          .traceContext(OpenTelemetryEvalTracer.currentTraceContext())
+          .build());
+  ```
+
+- **With no span,** the event is emitted without a parent and `evals4j.evaluation.linked` is
+  `false`. If you set the provider's response id with `TraceContext.ofResponseId("chatcmpl-123")`,
+  it carries `gen_ai.response.id`, so a back end can still correlate it.
+- **The convention is still in development** upstream, so its attribute names may change. The
+  module follows the event as defined at `semantic-conventions-genai` commit `10c8055`. It depends
+  only on `opentelemetry-api`; your application brings the SDK and exporters.
 
 ### Scoring live traffic in the background
 

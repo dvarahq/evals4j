@@ -33,6 +33,16 @@ In progress. The version on Maven Central is [0.5.0](#050--2026-12-18).
   for pass/fail scores, Spearman and Pearson for numeric ones, and the cases where they disagree.
   Cases are matched by id, judge errors are counted apart from fails, and a statistic that cannot be
   computed is reported as undefined. ([#18](https://github.com/dvarahq/evals4j/issues/18))
+- **`evals4j-opentelemetry`**, a new module whose `OpenTelemetryEvalTracer` records each score as
+  an OpenTelemetry GenAI `gen_ai.evaluation.result` event on the scored call's trace, so any
+  OpenTelemetry back end shows it beside the call. Depends only on `opentelemetry-api`. The
+  convention is still in development upstream; the module follows it as of commit `10c8055`.
+  ([#19](https://github.com/dvarahq/evals4j/issues/19))
+- **`EvalRequest.traceContext()`**, a framework-free `TraceContext` naming the traced call an
+  evaluation scores (trace id, span id, provider response id), so a score computed later or on
+  another thread can still be recorded against that call.
+- **`EvalTracer.onStart(runName, feedbackKey, request)`**, which receives the request being scored.
+  It defaults to the two-argument `onStart`, so existing tracers are unaffected.
 - **Human labels on dataset cases**: `DatasetCase.labels()`, keyed by feedback key, read from a
   `labels` object in JSON Lines or `label.<key>` columns in CSV.
 

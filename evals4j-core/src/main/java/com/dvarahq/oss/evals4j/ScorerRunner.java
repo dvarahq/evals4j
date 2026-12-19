@@ -39,7 +39,7 @@ public final class ScorerRunner {
             String runName, String feedbackKey, Scorer scorer, EvalRequest request, EvalTracer tracer) {
 
         EvalTracer effectiveTracer = resolve(tracer);
-        Object token = effectiveTracer.onStart(runName, feedbackKey);
+        Object token = effectiveTracer.onStart(runName, feedbackKey, request);
         try {
             List<EvaluatorResult> results = stampRunId(toResults(feedbackKey, scorer.score(request)), token);
             effectiveTracer.onFinish(token, runName, results);
@@ -87,7 +87,7 @@ public final class ScorerRunner {
             EvalTracer tracer) {
 
         EvalTracer effectiveTracer = resolve(tracer);
-        Object token = effectiveTracer.onStart(runName, feedbackKey);
+        Object token = effectiveTracer.onStart(runName, feedbackKey, request);
 
         CompletableFuture<ScorerOutput> scored;
         try {

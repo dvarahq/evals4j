@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>com.dvarahq.oss</groupId>
+    <artifactId>evals4j-parent</artifactId>
+    <version>0.6.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>evals4j-opentelemetry</artifactId>
+  <name>evals4j :: opentelemetry</name>
+  <description>An EvalTracer that records scores as OpenTelemetry GenAI evaluation events on the scored call's trace</description>
+
+  <properties>
+    <automatic.module.name>com.dvarahq.oss.evals4j.opentelemetry</automatic.module.name>
+  </properties>
+
+  <!-- Imported here, not in the parent: there it would also pin the OpenTelemetry versions that other
+       modules get transitively, such as through Spring AI's observability. -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>io.opentelemetry</groupId>
+        <artifactId>opentelemetry-bom</artifactId>
+        <version>${opentelemetry.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.dvarahq.oss</groupId>
+      <artifactId>evals4j-core</artifactId>
+    </dependency>
+    <!-- The API only: the application brings the SDK and exporters it already uses. -->
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-api</artifactId>
+    </dependency>
+
+    <dependency>
+      <groupId>io.opentelemetry</groupId>
+      <artifactId>opentelemetry-sdk-testing</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+</project>
