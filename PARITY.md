@@ -191,3 +191,6 @@ Upstream's new fixtures for each fix are in the parity tests.
 cannot notice upstream moving on. Re-check by hand before each release with
 [the comparison against the reviewed commit](https://github.com/langchain-ai/openevals/compare/3bac6a5...main),
 and read every change under `python/openevals/` other than dependency bumps.
+
+Last re-checked on 2026-12-19, releasing evals4j 0.6.0: upstream `main` is still `3bac6a5`, with no
+commits since, so there is no port work outstanding.

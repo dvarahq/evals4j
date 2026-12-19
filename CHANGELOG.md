@@ -3,9 +3,13 @@
 Notable changes per release. Versions are evals4j's own; the OpenEvals version it ports is recorded
 in [PARITY.md](PARITY.md).
 
-## 0.6.0 — unreleased
+## 0.6.0 — 2026-12-19
 
-In progress. The version on Maven Central is [0.5.0](#050--2026-12-18).
+Back in step with upstream, plus ways to trust and trace a judge. The port now matches OpenEvals
+Python 0.2.5: four prompts are reworded and several JSON-match and trajectory edge cases score
+differently, so re-baseline before comparing against 0.5.0 runs. New are a panel of judges that
+votes, calibration of a judge against human labels, and a new `evals4j-opentelemetry` module that
+records each score on the scored call's OpenTelemetry trace.
 
 ### Changed
 
