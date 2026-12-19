@@ -557,6 +557,37 @@ The assertion fails when any scorer's average falls by more than the tolerance, 
 lists the cases that fell. A missing baseline file fails too, so a mistyped path cannot switch the
 check off.
 
+### Can the judge be trusted?
+
+A judge's score is only useful if it agrees with people. Give some cases human labels, keyed by the
+judge's feedback key, along with the answer the label describes:
+
+```json
+{"id": "q1", "inputs": "Capital of France?", "outputs": "Lyon", "labels": {"correctness": false}}
+```
+
+In CSV, use one column per key: `label.correctness`. Then calibrate the judge:
+
+```java
+JudgeCalibration report = JudgeCalibration.run(dataset, judge, "correctness");
+report.kappa();              // agreement beyond chance
+report.disagreements();      // the cases to read, widest gap first
+System.out.println(report.toMarkdown());
+```
+
+- **Pass/fail scores** get the agreement rate and Cohen's kappa, plus a pass/fail breakdown. A pass
+  rate alone misleads: two judges that both pass 95% can agree with humans completely, or on none of
+  the failures.
+- **Numeric scores** get Spearman rank correlation, with Pearson alongside.
+- **Cases are matched by id**, so the results' order doesn't matter.
+- **A judge error is not a fail.** A case whose run failed is listed under `errors()` and left out
+  of every statistic.
+- **An undefined statistic is reported as "undefined"**, not as 0 or 1: kappa when the judge and the
+  humans give the same single verdict throughout, and a correlation when either side has no
+  variance.
+
+To calibrate scores you already have, use `JudgeCalibration.of(dataset, result, "correctness")`.
+
 ---
 
 ## Writing your own

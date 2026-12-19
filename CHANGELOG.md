@@ -29,6 +29,12 @@ In progress. The version on Maven Central is [0.5.0](#050--2026-12-18).
   its vote, and the async path asks every judge at once. Each judge's score, disagreement, ties and
   failures are in the metadata, and token usage is their total.
   ([#18](https://github.com/dvarahq/evals4j/issues/18))
+- **`JudgeCalibration`**, how well a judge agrees with human labels: agreement and Cohen's kappa
+  for pass/fail scores, Spearman and Pearson for numeric ones, and the cases where they disagree.
+  Cases are matched by id, judge errors are counted apart from fails, and a statistic that cannot be
+  computed is reported as undefined. ([#18](https://github.com/dvarahq/evals4j/issues/18))
+- **Human labels on dataset cases**: `DatasetCase.labels()`, keyed by feedback key, read from a
+  `labels` object in JSON Lines or `label.<key>` columns in CSV.
 
 ### Fixed
 

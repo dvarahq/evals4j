@@ -111,6 +111,11 @@ no Java SDK, so there is nothing upstream to match; the evaluators it runs are u
 or by mean for numeric scores, so one model's bias weighs less. Upstream has no panel; each judge
 in it is an ordinary evaluator and scores exactly as it would alone.
 
+**`JudgeCalibration`** (`experiment` package). Measures a judge's agreement with human labels
+stored on dataset cases: agreement rate and Cohen's kappa for pass/fail scores, Spearman and
+Pearson correlation for numeric ones. OpenEvals leaves this to LangSmith's annotation queues and
+experiment views; this is a local equivalent that changes no evaluator.
+
 ### Prompt templating
 
 Upstream prompts are Python `str.format` templates. `PromptTemplate` fills `{name}` placeholders
